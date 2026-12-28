@@ -11,7 +11,8 @@
 
 //      The first has the slots and what is in them. Return runs one, and it is the one that starts from then on. Tab goes to the
 //      second, which has the programs in /systems, and in magenta those that are only on GitHub. Return there puts one in the
-//      slot, over what was in it. If it is on GitHub it is fetched to /systems first.
+//      slot, over what was in it. If it is on GitHub it is fetched to /systems first. Tab there only fetches it, and gets the
+//      newest of one that is on the card already.
 //
 //      The slot that starts is kept in /systems/selected.txt.
 //
@@ -109,7 +110,7 @@ static void _Text(int y,const char *s,uint32_t ink,bool isChosen) {             
 static bool isMessage = false;
 static void _Message(const char *s) { _Text(HELP_Y,s,TEXT,false);isMessage = true; }
 static void _Help(void) {
-    _Text(HELP_Y,isFiles ? "Return : put it in     Esc : go back" : "Return : run it     Tab : change it",HEADING,false);
+    _Text(HELP_Y,isFiles ? "Return : put it in  Tab : get newest  Esc : back" : "Return : run it     Tab : change it",HEADING,false);
     isMessage = false;
 }
 
@@ -213,19 +214,44 @@ static void _Progress(int percent) {                                            
     DSPFlush(HELP_Y,TEXT_HEIGHT);
 }
 
+//
+//      The newest of a system, from GitHub to /systems. false : there is a message.
+//
+static bool _Fetch(const SLTSYSTEM *s) {
+    char name[FS_MAXFILENAMESIZE * 2],url[256];
+    snprintf(name,sizeof(name),SYSTEMS "/%s-board.bin",s->project);
+    snprintf(url,sizeof(url),GITHUB,s->repository,name + sizeof(SYSTEMS));
+    FSCreateDirectory(SYSTEMS);
+    barColour = ONLINE;_Progress(0);
+    const bool isHere = NETDownload(url,name,_Progress);
+    barColour = BAR;
+    if (!isHere) _Message(NETProblem());
+    return isHere;
+}
+
+static void _GetNewest(void) {
+    if (count == 0) return;
+    const SLTSYSTEM *s = entries[entry].online;
+    for (int i = 0;i < SLT_SYSTEMS && s == NULL && entries[entry].program.isUsed;i++) {
+        if (strcmp(entries[entry].program.project,sltSystems[i].project) == 0) s = &sltSystems[i];
+    }
+    if (s == NULL) { _Message("It isn't one of GitHub's");return; }
+    if (!_Fetch(s)) return;
+    char file[FS_MAXFILENAMESIZE+1];
+    snprintf(file,sizeof(file),"%s-board.bin",s->project);
+    _ShowFiles();                                                                   // It may have moved, and has its version now
+    for (int i = 0;i < count;i++) if (strcasecmp(entries[i].file,file) == 0) entry = i;
+    _DrawRows();
+    _Message("The newest is on the card");
+}
+
 static void _PutInSlot(void) {
     if (count == 0) return;
     char name[FS_MAXFILENAMESIZE * 2];
     snprintf(name,sizeof(name),SYSTEMS "/%s",entries[entry].file);
     ENTRY *e = &entries[entry];
     if (e->online != NULL) {
-        char url[256];
-        snprintf(url,sizeof(url),GITHUB,e->online->repository,e->file);
-        FSCreateDirectory(SYSTEMS);
-        barColour = ONLINE;_Progress(0);
-        const bool isHere = NETDownload(url,name,_Progress);
-        barColour = BAR;
-        if (!isHere) { _Message(NETProblem());return; }
+        if (!_Fetch(e->online)) return;
         if (!SLTReadFile(name,&e->program)) { _Message(SLTProblem());return; }
         e->online = NULL;                                                           // It is on the card now
         _DrawRows();
@@ -287,7 +313,7 @@ static void _Key(uint8_t code) {
         case KEY_PAGEUP : _Move(isFiles ? -LIST_ROWS : -1);break;
         case KEY_PAGEDOWN : _Move(isFiles ? LIST_ROWS : 1);break;
         case KEY_ENTER : case KEY_KPENTER : if (isFiles) _PutInSlot(); else _RunSlot();break;
-        case KEY_TAB : if (!isFiles) _ShowFiles();break;
+        case KEY_TAB : if (isFiles) _GetNewest(); else _ShowFiles();break;
         default :
             if (code == KEY_ESC && isFiles) { isFiles = false;_Draw(); }
             else if (code >= KEY_A && code <= KEY_Z) _Letter(code - KEY_A + 'a');
