@@ -37,9 +37,10 @@
 #define HELP_Y          (LIST_Y + LIST_ROWS * (TEXT_HEIGHT + SPACING) + 14)         // Messages are here too, until a key
 #define LIST_ROWS       (7)
 
-#define PAPER           (0xFFFF00)
-#define INK             (0xE00000)
-#define DEFAULT         (0x008000)                                                  // The one that starts
+#define HEADING         (0x00FFFF)                                                  // The top line, and the keys at the bottom
+#define TEXT            (0xFF0000)                                                  // The rest, on the bar or not
+#define DEFAULT         (0x00A000)                                                  // but for the one that starts
+#define BAR             (0xFFFF00)                                                  // The one chosen
 
 typedef struct {
     char file[FS_MAXFILENAMESIZE+1];
@@ -86,11 +87,10 @@ static void _WriteSelected(void) {
 // *******************************************************************************************
 
 static void _Text(int y,const char *s,uint32_t ink,bool isChosen) {                 // In the middle
-    const uint32_t paper = isChosen ? ink : PAPER;
+    const uint32_t paper = isChosen ? BAR : 0;
     int length = strlen(s);
     if (length > COLUMNS) length = COLUMNS;
     const int left = (DSP_WIDTH - (length * 6 - 1) * SCALE) / 2;
-    if (isChosen) ink = PAPER;
     DSPFillRect(LEFT,y,WIDTH,TEXT_HEIGHT,paper);
     for (int column = 0;column < length;column++) {
         const char c = s[column];
@@ -103,9 +103,9 @@ static void _Text(int y,const char *s,uint32_t ink,bool isChosen) {             
 }
 
 static bool isMessage = false;
-static void _Message(const char *s) { _Text(HELP_Y,s,INK,false);isMessage = true; }
+static void _Message(const char *s) { _Text(HELP_Y,s,TEXT,false);isMessage = true; }
 static void _Help(void) {
-    _Text(HELP_Y,isFiles ? "Return : put it in     Esc : go back" : "Return : run it     C : change it",INK,false);
+    _Text(HELP_Y,isFiles ? "Return : put it in     Esc : go back" : "Return : run it     C : change it",HEADING,false);
     isMessage = false;
 }
 
@@ -116,7 +116,7 @@ static void _DrawRow(int n) {
     if (!isFiles) {
         const SLTPROGRAM *p = &slots[n + 1];
         if (p->isUsed) _Describe(p,line); else strcpy(line,"(empty)");
-        _Text(LIST_Y + n * (TEXT_HEIGHT + SPACING),line,(n + 1 == selected) ? DEFAULT : INK,n + 1 == slot);
+        _Text(LIST_Y + n * (TEXT_HEIGHT + SPACING),line,(n + 1 == selected) ? DEFAULT : TEXT,n + 1 == slot);
         return;
     }
     const int top = (entry >= LIST_ROWS) ? entry - LIST_ROWS + 1 : 0,i = top + n;
@@ -125,16 +125,16 @@ static void _DrawRow(int n) {
         if (p->isUsed && p->size <= SLT_SIZE) _Describe(p,line);
         else snprintf(line,sizeof(line),"%.28s : %s",entries[i].file,p->isUsed ? "too big" : "not a system");
     }
-    _Text(LIST_Y + n * (TEXT_HEIGHT + SPACING),line,INK,i < count && i == entry);
+    _Text(LIST_Y + n * (TEXT_HEIGHT + SPACING),line,TEXT,i < count && i == entry);
 }
 
 static void _Draw(void) {
     char line[COLUMNS+1];
-    DSPFillRect(LEFT,TOP,WIDTH,HEIGHT,PAPER);
+    DSPFillRect(LEFT,TOP,WIDTH,HEIGHT,0);
     if (!isFiles) strcpy(line,"Systems");
     else if (slots[slot].isUsed) snprintf(line,sizeof(line),"Replace %.32s with",SLTTitle(&slots[slot]));
     else strcpy(line,"Put in the empty slot");
-    _Text(TITLE_Y,line,INK,false);
+    _Text(TITLE_Y,line,HEADING,false);
     for (int i = 0;i < (isFiles ? LIST_ROWS : SLT_SLOTS);i++) _DrawRow(i);
     _Help();
     if (isFiles && count == 0) _Message("There are none in " SYSTEMS " on the SD card");
