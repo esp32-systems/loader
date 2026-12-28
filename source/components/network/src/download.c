@@ -37,6 +37,20 @@ static bool _IsReady(void) {
     }
 }
 
+//
+//      GitHub's address for the latest release goes to one that ends /tag/ and its version.
+//
+bool NETLatest(const char *url,char *version,int size) {
+    char address[256];
+    version[0] = '\0';
+    if (!_IsReady()) return false;
+    if (!NETHttpLocation(url,address,sizeof(address))) return _Fail("GitHub doesn't answer");
+    const char *tag = strstr(address,"/tag/");
+    if (tag != NULL) snprintf(version,size,"%s",tag + 5);
+    LOG("%s : %s",url,version);
+    return true;
+}
+
 bool NETDownload(const char *url,char *name,void (*progress)(int percent)) {
     char part[FS_MAXFILENAMESIZE+1];
     if (!_IsReady()) return false;

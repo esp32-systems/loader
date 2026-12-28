@@ -11,8 +11,8 @@
 
 //      The first has the slots and what is in them. Return runs one, and it is the one that starts from then on. Tab goes to the
 //      second, which has the programs in /systems, and in magenta those that are only on GitHub. Return there puts one in the
-//      slot, over what was in it. If it is on GitHub it is fetched to /systems first. Tab there only fetches it, and gets the
-//      newest of one that is on the card already.
+//      slot, over what was in it. If it is on GitHub it is fetched to /systems first. Tab there brings
+//      every system on the card and in the slots up to date.
 //
 //      The slot that starts is kept in /systems/selected.txt.
 //
@@ -25,6 +25,7 @@
 #define SYSTEMS         "/systems"
 #define SELECTED        "/systems/selected.txt"
 #define GITHUB          "https://github.com/esp32-systems/%s/releases/latest/download/%s"
+#define LATEST          "https://github.com/esp32-systems/%s/releases/latest"
 #define MOST            (256)
 #define SCALE           (3)                                                         // Across. Text is twice as high as it is wide
 #define DOWN            (SCALE * 2)
@@ -110,7 +111,7 @@ static void _Text(int y,const char *s,uint32_t ink,bool isChosen) {             
 static bool isMessage = false;
 static void _Message(const char *s) { _Text(HELP_Y,s,TEXT,false);isMessage = true; }
 static void _Help(void) {
-    _Text(HELP_Y,isFiles ? "Return : put it in  Tab : get newest  Esc : back" : "Return : run it     Tab : change it",HEADING,false);
+    _Text(HELP_Y,isFiles ? "Return : put it in   Tab : refresh   Esc : back" : "Return : run it     Tab : change it",HEADING,false);
     isMessage = false;
 }
 
@@ -229,20 +230,63 @@ static bool _Fetch(const SLTSYSTEM *s) {
     return isHere;
 }
 
-static void _GetNewest(void) {
-    if (count == 0) return;
-    const SLTSYSTEM *s = entries[entry].online;
-    for (int i = 0;i < SLT_SYSTEMS && s == NULL && entries[entry].program.isUsed;i++) {
-        if (strcmp(entries[entry].program.project,sltSystems[i].project) == 0) s = &sltSystems[i];
+//
+//      Is a program older than a version ? One built after a release (v1.1-2-g48c3) isn't older than it, and one with no version is.
+//
+static bool _IsOlder(const SLTPROGRAM *p,const char *version) {
+    int major = 0,minor = 0,newMajor = 0,newMinor = 0;
+    if (sscanf(version,"v%d.%d",&newMajor,&newMinor) != 2) return false;
+    if (sscanf(p->version,"v%d.%d",&major,&minor) != 2) return true;
+    return newMajor > major || (newMajor == major && newMinor > minor);
+}
+
+static bool _IsSystem(const SLTPROGRAM *p,const SLTSYSTEM *s) { return p->isUsed && strcmp(p->project,s->project) == 0; }
+
+//
+//      Bring one up to date, on the card and in every slot that has it. The result is why it stopped, or NULL.
+//
+static const char *_RefreshOne(const SLTSYSTEM *s,int *updated) {
+    char line[COLUMNS+1],version[32],url[256],name[FS_MAXFILENAMESIZE * 2];
+    bool isOnCard = false,isInSlot = false;
+    for (int i = 0;i < count;i++) if (_IsSystem(&entries[i].program,s)) isOnCard = true;
+    for (int i = 1;i <= SLT_SLOTS;i++) if (_IsSystem(&slots[i],s)) isInSlot = true;
+    if (!isOnCard && !isInSlot) return NULL;
+    snprintf(line,sizeof(line),"Checking %.32s",s->title);
+    _Text(TITLE_Y,line,HEADING,false);
+    snprintf(url,sizeof(url),LATEST,s->repository);
+    if (!NETLatest(url,version,sizeof(version))) return NETProblem();
+
+    snprintf(name,sizeof(name),SYSTEMS "/%s-board.bin",s->project);                 // Copies with other names are left alone
+    SLTPROGRAM onCard;
+    const bool isFileOld = !SLTReadFile(name,&onCard) || !_IsSystem(&onCard,s) || _IsOlder(&onCard,version);
+    bool isOld = isOnCard && isFileOld;
+    for (int i = 1;i <= SLT_SLOTS;i++) if (_IsSystem(&slots[i],s) && _IsOlder(&slots[i],version)) isOld = true;
+    if (!isOld) return NULL;
+    snprintf(line,sizeof(line),"Updating %.24s to %.12s",s->title,version);
+    _Text(TITLE_Y,line,HEADING,false);
+    if (isFileOld && !_Fetch(s)) return NETProblem();
+    for (int i = 1;i <= SLT_SLOTS;i++) {
+        if (!_IsSystem(&slots[i],s) || !_IsOlder(&slots[i],version)) continue;
+        _Progress(0);
+        const bool isDone = SLTCopy(i,name,_Progress);
+        SLTReadSlot(i,&slots[i]);
+        if (!isDone) return SLTProblem();
     }
-    if (s == NULL) { _Message("It isn't one of GitHub's");return; }
-    if (!_Fetch(s)) return;
-    char file[FS_MAXFILENAMESIZE+1];
-    snprintf(file,sizeof(file),"%s-board.bin",s->project);
-    _ShowFiles();                                                                   // It may have moved, and has its version now
-    for (int i = 0;i < count;i++) if (strcasecmp(entries[i].file,file) == 0) entry = i;
-    _DrawRows();
-    _Message("The newest is on the card");
+    (*updated)++;
+    return NULL;
+}
+
+static void _Refresh(void) {
+    char line[COLUMNS+1];
+    const char *why = NULL;
+    int updated = 0;
+    _Message("Asking GitHub");
+    for (int i = 0;i < SLT_SYSTEMS && why == NULL;i++) why = _RefreshOne(&sltSystems[i],&updated);
+    _ShowFiles();                                                                   // With their versions now
+    if (why != NULL) { _Message(why);return; }
+    if (updated == 0) strcpy(line,"Everything is up to date");
+    else snprintf(line,sizeof(line),"%d updated",updated);
+    _Message(line);
 }
 
 static void _PutInSlot(void) {
@@ -313,7 +357,7 @@ static void _Key(uint8_t code) {
         case KEY_PAGEUP : _Move(isFiles ? -LIST_ROWS : -1);break;
         case KEY_PAGEDOWN : _Move(isFiles ? LIST_ROWS : 1);break;
         case KEY_ENTER : case KEY_KPENTER : if (isFiles) _PutInSlot(); else _RunSlot();break;
-        case KEY_TAB : if (isFiles) _GetNewest(); else _ShowFiles();break;
+        case KEY_TAB : if (isFiles) _Refresh(); else _ShowFiles();break;
         default :
             if (code == KEY_ESC && isFiles) { isFiles = false;_Draw(); }
             else if (code >= KEY_A && code <= KEY_Z) _Letter(code - KEY_A + 'a');

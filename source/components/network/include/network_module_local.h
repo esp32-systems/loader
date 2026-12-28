@@ -30,3 +30,4 @@ void NETStartClock(void);
 void *NETHttpOpen(const char *url,int *error);                                      // NULL, and why
 int NETHttpRead(void *handle,uint8_t *data,int size);                               // 0 at the end
 void NETHttpClose(void *handle);
+bool NETHttpLocation(const char *url,char *text,int size);                          // Where it redirects to, "" if it doesn't

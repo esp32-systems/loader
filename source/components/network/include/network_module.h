@@ -54,6 +54,7 @@ const char *NETGetZoneName(void);
 const char *NETGetAddress(void);                                                    // Its own, as text, "" if it has none
 
 bool NETDownload(const char *url,char *name,void (*progress)(int percent));          // It waits. false : NETProblem()
+bool NETLatest(const char *url,char *version,int size);                             // Of a .../releases/latest. "" : it has none
 const char *NETProblem(void);
 NETREQUEST *NETAsk(NETACTION action,int connection,const void *data,int size);      // NULL if there is no memory
 bool NETIsDone(NETREQUEST *r);

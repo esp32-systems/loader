@@ -13,6 +13,8 @@
 //      then only status 200 will do.
 //
 
+#include <string.h>
+#include <strings.h>
 #include "esp_crt_bundle.h"
 #include "esp_http_client.h"
 #include "network_module_local.h"
@@ -52,6 +54,29 @@ void *NETHttpOpen(const char *url,int *error) {
 int NETHttpRead(void *handle,uint8_t *data,int size) {
     int count = esp_http_client_read(handle,(char *)data,size);
     return (count < 0) ? NETERR_OTHER : count;
+}
+
+//
+//      Where an address goes to, without following it.
+//
+typedef struct { char *text;int size; } LOCATION;
+
+static esp_err_t _OnHeader(esp_http_client_event_t *e) {
+    const LOCATION *l = e->user_data;
+    if (e->event_id == HTTP_EVENT_ON_HEADER && strcasecmp(e->header_key,"Location") == 0) snprintf(l->text,l->size,"%s",e->header_value);
+    return ESP_OK;
+}
+
+bool NETHttpLocation(const char *url,char *text,int size) {
+    LOCATION l = { text,size };
+    esp_http_client_config_t config = { .url = url,.method = HTTP_METHOD_HEAD,.timeout_ms = NET_TIMEOUT,.crt_bundle_attach = esp_crt_bundle_attach,
+                                        .disable_auto_redirect = true,.event_handler = _OnHeader,.user_data = &l };
+    text[0] = '\0';
+    esp_http_client_handle_t client = esp_http_client_init(&config);
+    if (client == NULL) return false;
+    const bool ok = esp_http_client_perform(client) == ESP_OK;
+    esp_http_client_cleanup(client);
+    return ok;
 }
 
 void NETHttpClose(void *handle) {
