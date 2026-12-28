@@ -13,16 +13,19 @@
 #include "menu.h"
 #include "usb_keycodes.h"
 
-#define WAIT_MS         (3000)                                                      // The most to wait for a keyboard
+#define WAIT_MS         (5000)                                                      // The most to wait for a keyboard
+#define LONGER_MS       (1500)                                                      // and then for Shift
 
 static bool _IsShiftDown(void) { return KBDIsUSBKeyDown(KEY_LEFTSHIFT) || KBDIsUSBKeyDown(KEY_RIGHTSHIFT); }
 
 //
-//      A keyboard is asked what is held down as soon as it is found, about a second from the start.
+//      A keyboard is asked what is held down as soon as it is found, about a second from the start. Some may not say, so Shift
+//      can be pressed for a little longer. (There is no Ctrl Alt AltGr here : it would start again for as long as it was held.)
 //
 static bool _IsMenuWanted(void) {
     while (COMClock() < WAIT_MS && !_IsShiftDown() && USBKeyboardsAsked() == 0) COMUpdate();
-    COMUpdate();
+    for (const uint32_t from = COMClock();COMClock() - from < LONGER_MS && !_IsShiftDown();) COMUpdate();
+    USBStopAsking();
     LOG("Shift %d, keyboards %d, at %dms",_IsShiftDown(),USBKeyboardsAsked(),(int)COMClock());
     return _IsShiftDown();
 }
@@ -34,6 +37,7 @@ int MAINPROGRAM(void) {
     SLTPROGRAM p;
     if (slot != 0) SLTReadSlot(slot,&p);
     if (!SLTIsMenuWanted() && slot != 0 && p.isUsed && !_IsMenuWanted()) SLTStart(slot);
+    USBStopAsking();                                                                // The menu has the keys as they are pressed
     MENRun();
     return 0;
 }

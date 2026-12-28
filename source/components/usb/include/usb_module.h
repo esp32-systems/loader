@@ -38,4 +38,5 @@ void USBPretend(USBREPORT *r);                                                  
 APIX void USBWaitForDevices(void);                                                  // Wait until the devices plugged in are set up.
 APIX bool USBDevicesSettled(void);                                                  // True if there's no need to wait for them.
 int USBKeyboardsAsked(void);                                                        // How many have said what is held down
+void USBStopAsking(void);                                                           // They are asked again and again until this
 APIX uint32_t USBDeviceChanges(void);                                               // Count of devices mounted and unmounted.

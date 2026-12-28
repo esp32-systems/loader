@@ -30,6 +30,10 @@ void USBHIDAppTask(void) {
 
 static uint8_t held[8];                                                             // Read by the USB, so it stays
 static volatile int keyboardsAsked = 0;                                             // That have answered, or can't be
+static volatile bool isAsking = true;                                               // Until the launcher has decided
+static void _Ask(uint8_t dev_addr,uint8_t instance);
+
+void USBStopAsking(void) { isAsking = false; }
 
 int USBKeyboardsAsked(void) { return keyboardsAsked; }
 
@@ -37,9 +41,17 @@ int USBKeyboardsAsked(void) { return keyboardsAsked; }
  * @brief      A keyboard has said which keys are down, or that it won't (no length).
  */
 void tuh_hid_get_report_complete_cb(uint8_t dev_addr,uint8_t idx,uint8_t report_id,uint8_t report_type,uint16_t len) {
-    LOG("Keyboard %d.%d asked : %d bytes, modifiers %02X at %dms",dev_addr,idx,len,held[0],(int)COMClock());
-    if (len >= 1) _ProcessKeyboardReport((hid_keyboard_report_t const *)held);
+    static int lastLength = -1,lastModifiers = -1;
+    if (len != lastLength || held[0] != lastModifiers) LOG("Keyboard %d.%d asked : %d bytes, modifiers %02X at %dms",dev_addr,idx,len,held[0],(int)COMClock());
+    lastLength = len;lastModifiers = held[0];
+    if (len >= 1 && isAsking) _ProcessKeyboardReport((hid_keyboard_report_t const *)held);
     keyboardsAsked++;
+    if (len >= 1 && isAsking) _Ask(dev_addr,idx);                                   // One just switched on may not know yet
+}
+
+static void _Ask(uint8_t dev_addr,uint8_t instance) {
+    memset(held,0,sizeof(held));
+    if (!tuh_hid_get_report(dev_addr,instance,0,HID_REPORT_TYPE_INPUT,held,sizeof(held))) keyboardsAsked++;
 }
 
 /**
@@ -60,8 +72,7 @@ void tuh_hid_mount_cb(uint8_t dev_addr, uint8_t instance, uint8_t const* desc_re
         USBQueueReport('D',dev_addr,instance,vid,pid,desc_report,desc_len);
     }
     if (itf_protocol == HID_ITF_PROTOCOL_KEYBOARD) {                                // It only says when keys change, so ask what is
-        memset(held,0,sizeof(held));                                                // down already.
-        if (!tuh_hid_get_report(dev_addr,instance,0,HID_REPORT_TYPE_INPUT,held,sizeof(held))) keyboardsAsked++;
+        _Ask(dev_addr,instance);                                                    // down already.
     }
     if ( !tuh_hid_receive_report(dev_addr, instance) ) {                            // tuh_hid_report_received_cb() gets reports.
         LOG("Error: cannot request to receive report");

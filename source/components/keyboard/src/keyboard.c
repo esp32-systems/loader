@@ -86,12 +86,6 @@ static void _KBDProcessReport(USBREPORT *r) {
     if (r->length < 1) return;
     modifiers = r->data[0];
 
-    #ifndef RUNTIME
-    if ((modifiers & REBOOT_MASK) == REBOOT_MASK) {                                 // CTRL Alt AltGr reboots.
-        esp_restart();
-    }
-    #endif
-
     bool wasDown[256];
     memcpy(wasDown,usbDown,sizeof(wasDown));
     memset(usbDown,0,sizeof(usbDown));

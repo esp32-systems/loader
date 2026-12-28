@@ -117,7 +117,9 @@ bool SLTCopy(int slot,char *name,void (*progress)(int percent)) {
 }
 
 bool SLTIsMenuWanted(void) {
-    const bool isWanted = REG_READ(LAUNCHER_REG) == LAUNCHER_MENU;
+    const uint32_t was = REG_READ(LAUNCHER_REG);
+    const bool isWanted = was == LAUNCHER_MENU;
+    LOG("The register was %08X",(unsigned)was);
     REG_WRITE(LAUNCHER_REG,0);
     return isWanted;
 }
