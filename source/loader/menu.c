@@ -9,7 +9,7 @@
 // *******************************************************************************************
 // *******************************************************************************************
 
-//      The first has the slots and what is in them. Return runs one, and it is the one that starts from then on. C goes to the
+//      The first has the slots and what is in them. Return runs one, and it is the one that starts from then on. Tab goes to the
 //      second, which has the programs in /systems, and in magenta those that are only on GitHub. Return there puts one in the
 //      slot, over what was in it. If it is on GitHub it is fetched to /systems first.
 //
@@ -109,7 +109,7 @@ static void _Text(int y,const char *s,uint32_t ink,bool isChosen) {             
 static bool isMessage = false;
 static void _Message(const char *s) { _Text(HELP_Y,s,TEXT,false);isMessage = true; }
 static void _Help(void) {
-    _Text(HELP_Y,isFiles ? "Return : put it in     Esc : go back" : "Return : run it     C : change it",HEADING,false);
+    _Text(HELP_Y,isFiles ? "Return : put it in     Esc : go back" : "Return : run it     Tab : change it",HEADING,false);
     isMessage = false;
 }
 
@@ -162,9 +162,11 @@ static void _Draw(void) {
 
 static const char *_Title(const ENTRY *e) { return e->online != NULL ? e->online->title : e->program.isUsed ? SLTTitle(&e->program) : ""; }
 
-static int _Compare(const void *a,const void *b) {                                  // What isn't a system comes last
+static int _Rank(const ENTRY *e) { return e->online != NULL ? 1 : e->program.isUsed ? 0 : 2; }
+
+static int _Compare(const void *a,const void *b) {                                  // On the card, then on GitHub, then what isn't a system
     const ENTRY *x = a,*y = b;
-    if ((_Title(x)[0] == '\0') != (_Title(y)[0] == '\0')) return _Title(x)[0] ? -1 : 1;
+    if (_Rank(x) != _Rank(y)) return _Rank(x) - _Rank(y);
     const int c = strcasecmp(_Title(x),_Title(y));
     return c ? c : strcasecmp(x->file,y->file);
 }
@@ -260,6 +262,23 @@ static void _Move(int by) {
     }
 }
 
+//
+//      The next one that starts with a letter, going round.
+//
+static void _Letter(char c) {
+    if (isFiles) {
+        for (int i = 1;i <= count;i++) {
+            const int e = (entry + i) % count;
+            if ((_Title(&entries[e])[0] | 0x20) == c) { entry = e;_DrawRows();return; }
+        }
+    } else {
+        for (int i = 0;i < SLT_SLOTS;i++) {
+            const int s = (slot + i) % SLT_SLOTS + 1;
+            if (slots[s].isUsed && (SLTTitle(&slots[s])[0] | 0x20) == c) { slot = s;_DrawRows();return; }
+        }
+    }
+}
+
 static void _Key(uint8_t code) {
     if (isMessage) _Help();
     switch (code) {
@@ -268,15 +287,10 @@ static void _Key(uint8_t code) {
         case KEY_PAGEUP : _Move(isFiles ? -LIST_ROWS : -1);break;
         case KEY_PAGEDOWN : _Move(isFiles ? LIST_ROWS : 1);break;
         case KEY_ENTER : case KEY_KPENTER : if (isFiles) _PutInSlot(); else _RunSlot();break;
-        case KEY_C : if (!isFiles) { _ShowFiles();break; }                          // (In the list it is a letter.)
+        case KEY_TAB : if (!isFiles) _ShowFiles();break;
         default :
             if (code == KEY_ESC && isFiles) { isFiles = false;_Draw(); }
-            else if (isFiles && code >= KEY_A && code <= KEY_Z) {
-                for (int i = 1;i <= count;i++) {
-                    const int e = (entry + i) % count;
-                    if ((_Title(&entries[e])[0] | 0x20) == code - KEY_A + 'a') { _Move(e - entry);break; }
-                }
-            }
+            else if (code >= KEY_A && code <= KEY_Z) _Letter(code - KEY_A + 'a');
             break;
     }
 }
@@ -295,7 +309,7 @@ static void _Poll(void) {
     static uint8_t held = 0;
     static uint32_t repeatAt = 0;
     static const struct { uint16_t button;uint8_t code; } pad[] = {
-        { HIDPAD_UP,KEY_UP },{ HIDPAD_DOWN,KEY_DOWN },{ HIDPAD_A,KEY_ENTER },{ HIDPAD_MENU,KEY_ENTER },{ HIDPAD_B,KEY_ESC },{ HIDPAD_VIEW,KEY_C },{ HIDPAD_Y,KEY_C }
+        { HIDPAD_UP,KEY_UP },{ HIDPAD_DOWN,KEY_DOWN },{ HIDPAD_A,KEY_ENTER },{ HIDPAD_MENU,KEY_ENTER },{ HIDPAD_B,KEY_ESC },{ HIDPAD_VIEW,KEY_TAB },{ HIDPAD_Y,KEY_TAB }
     };
     uint8_t code = pressed;
     pressed = 0;
