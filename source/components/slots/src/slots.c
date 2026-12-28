@@ -21,11 +21,19 @@
 #include "esp_app_desc.h"
 #include "esp_heap_caps.h"
 #include "esp_system.h"
+#include "soc/soc.h"
+#include "soc/lp_system_reg.h"
 
 #define BLOCK           (0x10000)                                                   // The flash is erased in these
 #define TABLE_AT        (0x8000)                                                    // In a released file
 #define PROGRAM_AT      (0x10000)
 #define DESCRIPTION_AT  (32)
+//
+//      A register that a restart doesn't change. These are in every system's keyboard.c too.
+//
+#define LAUNCHER_REG    LP_SYSTEM_REG_LP_STORE0_REG
+#define LAUNCHER_HERE   (0x4C44484D)
+#define LAUNCHER_MENU   (0x4C444D55)
 
 static const char *problem = "";
 const char *SLTProblem(void) { return problem; }
@@ -108,10 +116,17 @@ bool SLTCopy(int slot,char *name,void (*progress)(int percent)) {
     return ok;
 }
 
+bool SLTIsMenuWanted(void) {
+    const bool isWanted = REG_READ(LAUNCHER_REG) == LAUNCHER_MENU;
+    REG_WRITE(LAUNCHER_REG,0);
+    return isWanted;
+}
+
 void SLTStart(int slot) {
     const uint32_t from = COMClock();
     const esp_err_t e = esp_ota_set_boot_partition(_Partition(slot));               // (It checks the whole program.)
     LOG("Slot %d : %s, checked in %dms, at %dms",slot,esp_err_to_name(e),(int)(COMClock() - from),(int)COMClock());
     if (e != ESP_OK) { _Fail("What is in the slot is damaged");return; }
+    REG_WRITE(LAUNCHER_REG,LAUNCHER_HERE);
     esp_restart();
 }

@@ -33,7 +33,7 @@ int MAINPROGRAM(void) {
     const int slot = MENReadSelected();
     SLTPROGRAM p;
     if (slot != 0) SLTReadSlot(slot,&p);
-    if (slot != 0 && p.isUsed && !_IsMenuWanted()) SLTStart(slot);
+    if (!SLTIsMenuWanted() && slot != 0 && p.isUsed && !_IsMenuWanted()) SLTStart(slot);
     MENRun();
     return 0;
 }

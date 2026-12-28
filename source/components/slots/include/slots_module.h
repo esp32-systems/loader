@@ -27,5 +27,6 @@ bool SLTReadFile(char *name,SLTPROGRAM *p);                                     
 void SLTReadSlot(int slot,SLTPROGRAM *p);
 const char *SLTTitle(const SLTPROGRAM *p);
 bool SLTCopy(int slot,char *name,void (*progress)(int percent));
+bool SLTIsMenuWanted(void);                                                         // Shift Pause was pressed in a system
 void SLTStart(int slot);                                                            // Only returns if it can't
 const char *SLTProblem(void);

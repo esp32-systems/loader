@@ -23,20 +23,23 @@
 #define SYSTEMS         "/systems"
 #define SELECTED        "/systems/selected.txt"
 #define MOST            (256)
-#define SCALE           (3)
-#define COLUMNS         (68)
-#define LEFT            ((DSP_WIDTH - COLUMNS * 6 * SCALE) / 2)
-#define TOP             (24)
-#define ROW_HEIGHT      (9 * SCALE)
-#define LIST_ROW        (3)
-#define LIST_ROWS       (17)
-#define HELP_ROW        (22)
-#define MESSAGE_ROW     (20)
+#define SCALE           (3)                                                         // Across. Text is twice as high as it is wide
+#define DOWN            (SCALE * 2)
+#define COLUMNS         (49)                                                        // 70% of the display each way, so 15% is border
+#define WIDTH           (DSP_WIDTH * 70 / 100)
+#define HEIGHT          (DSP_HEIGHT * 70 / 100)
+#define LEFT            ((DSP_WIDTH - WIDTH) / 2)
+#define TOP             ((DSP_HEIGHT - HEIGHT) / 2)
+#define TEXT_HEIGHT     (8 * DOWN)
+#define SPACING         (4)                                                         // Lines between entries
+#define TITLE_Y         (TOP + 6)
+#define LIST_Y          (TITLE_Y + TEXT_HEIGHT + 16)
+#define HELP_Y          (LIST_Y + LIST_ROWS * (TEXT_HEIGHT + SPACING) + 14)         // Messages are here too, until a key
+#define LIST_ROWS       (7)
 
-#define TITLE           (0xFFFF00)
-#define TEXT            (0xFFFFFF)
-#define FAINT           (0x909090)
-#define BAD             (0xFF8080)
+#define PAPER           (0xFFFF00)
+#define INK             (0xE00000)
+#define DEFAULT         (0x008000)                                                  // The one that starts
 
 typedef struct {
     char file[FS_MAXFILENAMESIZE+1];
@@ -82,52 +85,59 @@ static void _WriteSelected(void) {
 //
 // *******************************************************************************************
 
-static void _Text(int row,const char *s,uint32_t ink,bool isChosen) {
-    const uint32_t paper = isChosen ? ink : 0;
-    const int y = TOP + row * ROW_HEIGHT;
-    if (isChosen) ink = 0;
-    DSPFillRect(LEFT - SCALE * 2,y - SCALE,COLUMNS * 6 * SCALE + SCALE * 4,ROW_HEIGHT,paper);
-    for (int column = 0;column < COLUMNS && *s != '\0';column++,s++) {
-        const uint8_t *glyph = commonFont + ((*s < 0x20 || *s > 0x7E ? '?' : *s) - 0x20) * 5;
+static void _Text(int y,const char *s,uint32_t ink,bool isChosen) {                 // In the middle
+    const uint32_t paper = isChosen ? ink : PAPER;
+    int length = strlen(s);
+    if (length > COLUMNS) length = COLUMNS;
+    const int left = (DSP_WIDTH - (length * 6 - 1) * SCALE) / 2;
+    if (isChosen) ink = PAPER;
+    DSPFillRect(LEFT,y,WIDTH,TEXT_HEIGHT,paper);
+    for (int column = 0;column < length;column++) {
+        const char c = s[column];
+        const uint8_t *glyph = commonFont + ((c < 0x20 || c > 0x7E ? '?' : c) - 0x20) * 5;
         for (int i = 0;i < 40;i++) {
-            if (glyph[i / 8] & (1 << (i & 7))) DSPFillRect(LEFT + (column * 6 + i / 8) * SCALE,y + (i & 7) * SCALE,SCALE,SCALE,ink);
+            if (glyph[i / 8] & (1 << (i & 7))) DSPFillRect(left + (column * 6 + i / 8) * SCALE,y + SCALE + (i & 7) * DOWN,SCALE,DOWN,ink);
         }
     }
-    DSPFlush(y - SCALE,ROW_HEIGHT);
+    DSPFlush(y,TEXT_HEIGHT);
 }
 
-static void _Message(const char *s,uint32_t colour) { _Text(MESSAGE_ROW,s,colour,false); }
+static bool isMessage = false;
+static void _Message(const char *s) { _Text(HELP_Y,s,INK,false);isMessage = true; }
+static void _Help(void) {
+    _Text(HELP_Y,isFiles ? "Return : put it in     Esc : go back" : "Return : run it     C : change it",INK,false);
+    isMessage = false;
+}
+
+static void _Describe(const SLTPROGRAM *p,char *line) { snprintf(line,COLUMNS + 1,"%.32s   %.12s",SLTTitle(p),p->version); }
 
 static void _DrawRow(int n) {
-    char line[COLUMNS+1];
+    char line[COLUMNS+1] = "";
     if (!isFiles) {
         const SLTPROGRAM *p = &slots[n + 1];
-        if (p->isUsed) snprintf(line,sizeof(line)," %d   %-34.34s %-14.14s%s",n + 1,SLTTitle(p),p->version,(n + 1 == selected) ? "starts" : "");
-        else snprintf(line,sizeof(line)," %d   (empty)",n + 1);
-        _Text(LIST_ROW + n * 2,line,p->isUsed ? TEXT : FAINT,n + 1 == slot);
+        if (p->isUsed) _Describe(p,line); else strcpy(line,"(empty)");
+        _Text(LIST_Y + n * (TEXT_HEIGHT + SPACING),line,(n + 1 == selected) ? DEFAULT : INK,n + 1 == slot);
         return;
     }
     const int top = (entry >= LIST_ROWS) ? entry - LIST_ROWS + 1 : 0,i = top + n;
-    line[0] = '\0';
-    bool isGood = true;
     if (i < count) {
         const SLTPROGRAM *p = &entries[i].program;
-        isGood = p->isUsed && p->size <= SLT_SIZE;
-        if (isGood) snprintf(line,sizeof(line)," %-28.28s %-10.10s %s",SLTTitle(p),p->version,entries[i].file);
-        else snprintf(line,sizeof(line)," %-39.39s %s",p->isUsed ? "Too big for a slot" : "Not a program for this board",entries[i].file);
+        if (p->isUsed && p->size <= SLT_SIZE) _Describe(p,line);
+        else snprintf(line,sizeof(line),"%.28s : %s",entries[i].file,p->isUsed ? "too big" : "not a system");
     }
-    _Text(LIST_ROW + n,line,isGood ? TEXT : FAINT,i < count && i == entry);
+    _Text(LIST_Y + n * (TEXT_HEIGHT + SPACING),line,INK,i < count && i == entry);
 }
 
 static void _Draw(void) {
     char line[COLUMNS+1];
-    DSPFillRect(0,0,DSP_WIDTH,DSP_HEIGHT,0);
-    if (isFiles) snprintf(line,sizeof(line),"Put in slot %d%s%s",slot,slots[slot].isUsed ? ", over " : "",slots[slot].isUsed ? SLTTitle(&slots[slot]) : "");
-    else snprintf(line,sizeof(line),"Systems");
-    _Text(0,line,TITLE,false);
+    DSPFillRect(LEFT,TOP,WIDTH,HEIGHT,PAPER);
+    if (!isFiles) strcpy(line,"Systems");
+    else if (slots[slot].isUsed) snprintf(line,sizeof(line),"Replace %.32s with",SLTTitle(&slots[slot]));
+    else strcpy(line,"Put in the empty slot");
+    _Text(TITLE_Y,line,INK,false);
     for (int i = 0;i < (isFiles ? LIST_ROWS : SLT_SLOTS);i++) _DrawRow(i);
-    _Text(HELP_ROW,isFiles ? "Return : put it in the slot     Esc : back to the slots" : "Return : run it     C : change what is in the slot",TITLE,false);
-    if (isFiles && count == 0) _Message("There are no programs in " SYSTEMS " on the SD card",BAD);
+    _Help();
+    if (isFiles && count == 0) _Message("There are none in " SYSTEMS " on the SD card");
     DSPFlush(0,DSP_HEIGHT);
 }
 
@@ -147,7 +157,7 @@ static int _Compare(const void *a,const void *b) {
 static void _ShowFiles(void) {
     if (entries == NULL) entries = malloc(sizeof(ENTRY) * MOST);
     if (entries == NULL) return;
-    _Message("Reading the SD card",TITLE);
+    _Message("Reading the SD card");
     const int32_t h = STGIsAvailable() ? FSOpenDirectory(SYSTEMS) : -1;
     FSOBJECTINFO info;
     int32_t e;
@@ -169,8 +179,8 @@ static void _ShowFiles(void) {
 
 static void _Progress(int percent) {
     char line[COLUMNS+1];
-    snprintf(line,sizeof(line),"Putting it in slot %d : %d%%",slot,percent);
-    _Message(line,TITLE);
+    snprintf(line,sizeof(line),"Putting it in : %d%%",percent);
+    _Message(line);
 }
 
 static void _PutInSlot(void) {
@@ -181,7 +191,7 @@ static void _PutInSlot(void) {
     SLTReadSlot(slot,&slots[slot]);
     if (isDone) isFiles = false;
     _Draw();
-    if (!isDone) _Message(SLTProblem(),BAD);
+    if (!isDone) _Message(SLTProblem());
 }
 
 static void _RunSlot(void) {
@@ -190,7 +200,7 @@ static void _RunSlot(void) {
     _WriteSelected();
     SLTStart(slot);
     _Draw();
-    _Message(SLTProblem(),BAD);
+    _Message(SLTProblem());
 }
 
 static void _Move(int by) {
@@ -209,6 +219,7 @@ static void _Move(int by) {
 }
 
 static void _Key(uint8_t code) {
+    if (isMessage) _Help();
     switch (code) {
         case KEY_UP : _Move(-1);break;
         case KEY_DOWN : _Move(1);break;
@@ -218,7 +229,6 @@ static void _Key(uint8_t code) {
         case KEY_C : if (!isFiles) { _ShowFiles();break; }                          // (In the list it is a letter.)
         default :
             if (code == KEY_ESC && isFiles) { isFiles = false;_Draw(); }
-            else if (!isFiles && code >= KEY_1 && code < KEY_1 + SLT_SLOTS) { const int was = slot;slot = code - KEY_1 + 1;_DrawRow(was - 1);_DrawRow(slot - 1); }
             else if (isFiles && code >= KEY_A && code <= KEY_Z) {
                 for (int i = 1;i <= count;i++) {
                     const int e = (entry + i) % count;
@@ -263,6 +273,6 @@ void MENRun(void) {
     KBDSetKeyHandler(_Handler);
     for (int i = 1;i <= SLT_SLOTS;i++) SLTReadSlot(i,&slots[i]);
     _Draw();
-    if (SLTProblem()[0] != '\0') _Message(SLTProblem(),BAD);
+    if (SLTProblem()[0] != '\0') _Message(SLTProblem());
     while (COMAppRunning()) { COMUpdate();CTLUpdate();_Poll(); }
 }
