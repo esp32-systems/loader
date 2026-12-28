@@ -26,6 +26,11 @@ typedef struct {
 bool SLTReadFile(char *name,SLTPROGRAM *p);                                         // What is in a file. false : it isn't a program
 void SLTReadSlot(int slot,SLTPROGRAM *p);
 const char *SLTTitle(const SLTPROGRAM *p);
+
+typedef struct { const char *project,*title,*repository; } SLTSYSTEM;
+#define SLT_SYSTEMS     (57)
+extern const SLTSYSTEM sltSystems[SLT_SYSTEMS];                                     // All that are released
+
 bool SLTCopy(int slot,char *name,void (*progress)(int percent));
 bool SLTIsMenuWanted(void);                                                         // Shift Pause was pressed in a system
 void SLTStart(int slot);                                                            // Only returns if it can't

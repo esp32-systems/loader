@@ -18,5 +18,6 @@
 #include "hid_module.h"
 #include "sound_module.h"
 #include "storage_module.h"
+#include "network_module.h"
 #include "slots_module.h"
 #include "control_module.h"

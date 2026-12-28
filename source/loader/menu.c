@@ -10,7 +10,8 @@
 // *******************************************************************************************
 
 //      The first has the slots and what is in them. Return runs one, and it is the one that starts from then on. C goes to the
-//      second, which has the programs in /systems. Return there puts one in the slot, over what was in it.
+//      second, which has the programs in /systems, and in magenta those that are only on GitHub. Return there puts one in the
+//      slot, over what was in it. If it is on GitHub it is fetched to /systems first.
 //
 //      The slot that starts is kept in /systems/selected.txt.
 //
@@ -22,6 +23,7 @@
 
 #define SYSTEMS         "/systems"
 #define SELECTED        "/systems/selected.txt"
+#define GITHUB          "https://github.com/esp32-systems/%s/releases/latest/download/%s"
 #define MOST            (256)
 #define SCALE           (3)                                                         // Across. Text is twice as high as it is wide
 #define DOWN            (SCALE * 2)
@@ -40,11 +42,13 @@
 #define HEADING         (0x00FFFF)                                                  // The top line, and the keys at the bottom
 #define TEXT            (0xFF0000)                                                  // The rest, on the bar or not
 #define DEFAULT         (0x00A000)                                                  // but for the one that starts
+#define ONLINE          (0xFF00FF)                                                  // Not on the card
 #define BAR             (0xFFFF00)                                                  // The one chosen
 
 typedef struct {
     char file[FS_MAXFILENAMESIZE+1];
     SLTPROGRAM program;
+    const SLTSYSTEM *online;                                                        // It isn't on the card, but GitHub has it
 } ENTRY;
 
 static SLTPROGRAM slots[SLT_SLOTS+1];
@@ -109,7 +113,14 @@ static void _Help(void) {
     isMessage = false;
 }
 
-static void _Describe(const SLTPROGRAM *p,char *line) { snprintf(line,COLUMNS + 1,"%.32s   %.12s",SLTTitle(p),p->version); }
+//
+//      A build that isn't a release has more after its version : v1.0-2-g48c3. One before any release has only the commit.
+//
+static void _Describe(const SLTPROGRAM *p,char *line) {
+    const char *v = p->version;
+    const int length = (v[0] == 'v' && v[1] >= '0' && v[1] <= '9') ? (int)strcspn(v,"-") : 0;
+    snprintf(line,COLUMNS + 1,"%.32s%s%.*s",SLTTitle(p),length ? "   " : "",length,v);
+}
 
 static void _DrawRow(int n) {
     char line[COLUMNS+1] = "";
@@ -122,11 +133,14 @@ static void _DrawRow(int n) {
     const int top = (entry >= LIST_ROWS) ? entry - LIST_ROWS + 1 : 0,i = top + n;
     if (i < count) {
         const SLTPROGRAM *p = &entries[i].program;
-        if (p->isUsed && p->size <= SLT_SIZE) _Describe(p,line);
+        if (entries[i].online != NULL) snprintf(line,sizeof(line),"%s",entries[i].online->title);
+        else if (p->isUsed && p->size <= SLT_SIZE) _Describe(p,line);
         else snprintf(line,sizeof(line),"%.28s : %s",entries[i].file,p->isUsed ? "too big" : "not a system");
     }
-    _Text(LIST_Y + n * (TEXT_HEIGHT + SPACING),line,TEXT,i < count && i == entry);
+    _Text(LIST_Y + n * (TEXT_HEIGHT + SPACING),line,(i < count && entries[i].online != NULL) ? ONLINE : TEXT,i < count && i == entry);
 }
+
+static void _DrawRows(void) { for (int i = 0;i < (isFiles ? LIST_ROWS : SLT_SLOTS);i++) _DrawRow(i); }
 
 static void _Draw(void) {
     char line[COLUMNS+1];
@@ -135,9 +149,8 @@ static void _Draw(void) {
     else if (slots[slot].isUsed) snprintf(line,sizeof(line),"Replace %.32s with",SLTTitle(&slots[slot]));
     else strcpy(line,"Put in the empty slot");
     _Text(TITLE_Y,line,HEADING,false);
-    for (int i = 0;i < (isFiles ? LIST_ROWS : SLT_SLOTS);i++) _DrawRow(i);
+    _DrawRows();
     _Help();
-    if (isFiles && count == 0) _Message("There are none in " SYSTEMS " on the SD card");
     DSPFlush(0,DSP_HEIGHT);
 }
 
@@ -147,10 +160,12 @@ static void _Draw(void) {
 //
 // *******************************************************************************************
 
-static int _Compare(const void *a,const void *b) {
+static const char *_Title(const ENTRY *e) { return e->online != NULL ? e->online->title : e->program.isUsed ? SLTTitle(&e->program) : ""; }
+
+static int _Compare(const void *a,const void *b) {                                  // What isn't a system comes last
     const ENTRY *x = a,*y = b;
-    if (x->program.isUsed != y->program.isUsed) return x->program.isUsed ? -1 : 1;
-    const int c = strcasecmp(SLTTitle(&x->program),SLTTitle(&y->program));
+    if ((_Title(x)[0] == '\0') != (_Title(y)[0] == '\0')) return _Title(x)[0] ? -1 : 1;
+    const int c = strcasecmp(_Title(x),_Title(y));
     return c ? c : strcasecmp(x->file,y->file);
 }
 
@@ -170,17 +185,29 @@ static void _ShowFiles(void) {
     for (int i = 0;i < count;i++) {
         char name[FS_MAXFILENAMESIZE * 2];
         snprintf(name,sizeof(name),SYSTEMS "/%s",entries[i].file);
-        SLTReadFile(name,&entries[i].program);
+        entries[i].online = NULL;
+        if (!SLTReadFile(name,&entries[i].program)) entries[i].program.isUsed = false;
+    }
+    const int onCard = count;
+    for (int i = 0;i < SLT_SYSTEMS && count < MOST;i++) {
+        bool isThere = false;
+        for (int j = 0;j < onCard;j++) if (entries[j].program.isUsed && strcmp(entries[j].program.project,sltSystems[i].project) == 0) isThere = true;
+        if (isThere) continue;
+        ENTRY *e = &entries[count++];
+        memset(e,0,sizeof(*e));
+        e->online = &sltSystems[i];
+        snprintf(e->file,sizeof(e->file),"%s-board.bin",sltSystems[i].project);
     }
     qsort(entries,count,sizeof(ENTRY),_Compare);
     isFiles = true;
     _Draw();
 }
 
+static uint32_t barColour = BAR;
 static void _Progress(int percent) {                                                // A bar, filled from the left, over the help
-    DSPFillRect(LEFT,HELP_Y,WIDTH,TEXT_HEIGHT,BAR);
+    DSPFillRect(LEFT,HELP_Y,WIDTH,TEXT_HEIGHT,barColour);
     DSPFillRect(LEFT + SCALE,HELP_Y + SCALE,WIDTH - SCALE * 2,TEXT_HEIGHT - SCALE * 2,0);
-    DSPFillRect(LEFT + SCALE,HELP_Y + SCALE,(WIDTH - SCALE * 2) * percent / 100,TEXT_HEIGHT - SCALE * 2,BAR);
+    DSPFillRect(LEFT + SCALE,HELP_Y + SCALE,(WIDTH - SCALE * 2) * percent / 100,TEXT_HEIGHT - SCALE * 2,barColour);
     DSPFlush(HELP_Y,TEXT_HEIGHT);
 }
 
@@ -188,6 +215,19 @@ static void _PutInSlot(void) {
     if (count == 0) return;
     char name[FS_MAXFILENAMESIZE * 2];
     snprintf(name,sizeof(name),SYSTEMS "/%s",entries[entry].file);
+    ENTRY *e = &entries[entry];
+    if (e->online != NULL) {
+        char url[256];
+        snprintf(url,sizeof(url),GITHUB,e->online->repository,e->file);
+        FSCreateDirectory(SYSTEMS);
+        barColour = ONLINE;_Progress(0);
+        const bool isHere = NETDownload(url,name,_Progress);
+        barColour = BAR;
+        if (!isHere) { _Message(NETProblem());return; }
+        if (!SLTReadFile(name,&e->program)) { _Message(SLTProblem());return; }
+        e->online = NULL;                                                           // It is on the card now
+        _DrawRows();
+    }
     _Progress(0);
     const bool isDone = SLTCopy(slot,name,_Progress);
     SLTReadSlot(slot,&slots[slot]);
@@ -234,7 +274,7 @@ static void _Key(uint8_t code) {
             else if (isFiles && code >= KEY_A && code <= KEY_Z) {
                 for (int i = 1;i <= count;i++) {
                     const int e = (entry + i) % count;
-                    if ((SLTTitle(&entries[e].program)[0] | 0x20) == code - KEY_A + 'a') { _Move(e - entry);break; }
+                    if ((_Title(&entries[e])[0] | 0x20) == code - KEY_A + 'a') { _Move(e - entry);break; }
                 }
             }
             break;

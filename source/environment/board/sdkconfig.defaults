@@ -26,7 +26,7 @@ CONFIG_FREERTOS_HZ=1000
 CONFIG_FREERTOS_USE_TRACE_FACILITY=y
 CONFIG_FREERTOS_VTASKLIST_INCLUDE_COREID=y
 CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y
-CONFIG_ESP_MAIN_TASK_STACK_SIZE=16384
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=32768
 #
 #       The application never gives the idle tasks time, so they are not watched.
 #
@@ -61,3 +61,16 @@ CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
 #       The memory is tested by each system as it starts, which takes a second. Once is enough.
 #
 CONFIG_SPIRAM_MEMTEST=n
+#
+#       The network : its task is on core 1, with the video and sound, and its memory in PSRAM where
+#       it can be. Ten connections can be open, and some more be closing.
+#
+CONFIG_LWIP_TCPIP_TASK_AFFINITY_CPU1=y
+CONFIG_LWIP_MAX_SOCKETS=24
+CONFIG_LWIP_LOCAL_HOSTNAME="loader"
+CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
+CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
+#
+#       The clock is set as soon as there is an address (there is only one of these).
+#
+CONFIG_LWIP_SNTP_STARTUP_DELAY=n
