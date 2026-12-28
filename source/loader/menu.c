@@ -177,16 +177,18 @@ static void _ShowFiles(void) {
     _Draw();
 }
 
-static void _Progress(int percent) {
-    char line[COLUMNS+1];
-    snprintf(line,sizeof(line),"Putting it in : %d%%",percent);
-    _Message(line);
+static void _Progress(int percent) {                                                // A bar, filled from the left, over the help
+    DSPFillRect(LEFT,HELP_Y,WIDTH,TEXT_HEIGHT,BAR);
+    DSPFillRect(LEFT + SCALE,HELP_Y + SCALE,WIDTH - SCALE * 2,TEXT_HEIGHT - SCALE * 2,0);
+    DSPFillRect(LEFT + SCALE,HELP_Y + SCALE,(WIDTH - SCALE * 2) * percent / 100,TEXT_HEIGHT - SCALE * 2,BAR);
+    DSPFlush(HELP_Y,TEXT_HEIGHT);
 }
 
 static void _PutInSlot(void) {
     if (count == 0) return;
     char name[FS_MAXFILENAMESIZE * 2];
     snprintf(name,sizeof(name),SYSTEMS "/%s",entries[entry].file);
+    _Progress(0);
     const bool isDone = SLTCopy(slot,name,_Progress);
     SLTReadSlot(slot,&slots[slot]);
     if (isDone) isFiles = false;
