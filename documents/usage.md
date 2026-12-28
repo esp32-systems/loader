@@ -36,13 +36,18 @@ The second menu has what can go in the slot. The red ones are on the SD card. Th
 
 A magenta bar shows a file being fetched, and a yellow one shows it going into the slot.
 
-**Refresh** asks GitHub for the latest version of every system that is in a slot or on the card. Any that are older are fetched to the card, and put in the slots that had them. It doesn't fetch systems you haven't got, or change one that is newer than GitHub's.
+**Refresh** does two things :
+
+1. Any slot with an older version than the one on the SD card gets the card's. This needs no network.
+2. It asks GitHub for the latest version of every system that is in a slot or on the card. Any that are older are fetched to the card, and put in the slots that had them. If the card already has the latest, it isn't fetched again.
+
+It doesn't fetch systems you haven't got, or change one that is newer than GitHub's. With no network, it says so after the first part.
 
 A gamepad works in both : the pad, A for Return, B for Escape, and Y for Tab.
 
 ## The SD card
 
-The systems are in `/systems`, as `.bin` files. `/systems/selected.txt` has the number of the slot that starts. Every system uses the same card, and has its own folders on it.
+The systems are in `/systems`, as `.bin` files. What is fetched from GitHub is kept there, so it is only fetched once. You can also copy a release's `-board.bin` file there yourself, under any name that ends in `.bin` : the launcher looks inside it for which system and version it is. If there are several of one system, Refresh uses the newest. `/systems/selected.txt` has the number of the slot that starts. Every system uses the same card, and has its own folders on it.
 
 The Lisp machine isn't in the list, as it is too big for a slot.
 

@@ -24,7 +24,7 @@ When it has finished, the board restarts and shows the menu. A newer launcher is
 
 With a network cable in the board, the menu fetches them from GitHub : see [usage.md](usage.md).
 
-Without one, make a folder `systems` on the SD card, and copy the emulators' board files into it, such as `nes-board.bin`. Each emulator's releases on GitHub have one.
+Without one, make a folder `systems` on the SD card, and copy the emulators' board files into it, such as `nes-board.bin`. Each emulator's releases on GitHub have one. To update one later, copy the newer file there, and use Refresh in the menu : it needs no network for that.
 
 Many of them need ROMs or games on the SD card too. Each one's own `install.md` and `roms.md` say which, and where they go.
 

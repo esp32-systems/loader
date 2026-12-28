@@ -12,7 +12,7 @@
 //      The first has the slots and what is in them. Return runs one, and it is the one that starts from then on. Tab goes to the
 //      second, which has the programs in /systems, and in magenta those that are only on GitHub. Return there puts one in the
 //      slot, over what was in it. If it is on GitHub it is fetched to /systems first. Tab there brings
-//      every system on the card and in the slots up to date.
+//      the slots up to date from the card, and then both from GitHub.
 //
 //      The slot that starts is kept in /systems/selected.txt.
 //
@@ -243,48 +243,81 @@ static bool _IsOlder(const SLTPROGRAM *p,const char *version) {
 static bool _IsSystem(const SLTPROGRAM *p,const SLTSYSTEM *s) { return p->isUsed && strcmp(p->project,s->project) == 0; }
 
 //
-//      Bring one up to date, on the card and in every slot that has it. The result is why it stopped, or NULL.
+//      The newest of a system on the card, whatever its file is called, as it may have been copied there by hand. NULL : there is none.
 //
-static const char *_RefreshOne(const SLTSYSTEM *s,int *updated) {
-    char line[COLUMNS+1],version[32],url[256],name[FS_MAXFILENAMESIZE * 2];
-    bool isOnCard = false,isInSlot = false;
-    for (int i = 0;i < count;i++) if (_IsSystem(&entries[i].program,s)) isOnCard = true;
+static const ENTRY *_OnCard(const SLTSYSTEM *s) {
+    const ENTRY *best = NULL;
+    for (int i = 0;i < count;i++) {
+        const ENTRY *e = &entries[i];
+        if (e->online != NULL || !_IsSystem(&e->program,s) || e->program.size > SLT_SIZE) continue;
+        if (best == NULL || _IsOlder(&best->program,e->program.version)) best = e;
+    }
+    return best;
+}
+
+//
+//      Put a file in every slot that has an older one. The result is why it stopped, or NULL.
+//
+static const char *_UpdateSlots(const SLTSYSTEM *s,const char *file,const char *version,bool *isUpdated) {
+    char line[COLUMNS+1],name[FS_MAXFILENAMESIZE * 2];
+    snprintf(name,sizeof(name),SYSTEMS "/%s",file);
+    for (int i = 1;i <= SLT_SLOTS;i++) {
+        if (!_IsSystem(&slots[i],s) || !_IsOlder(&slots[i],version)) continue;
+        snprintf(line,sizeof(line),"Updating %.24s to %.12s",s->title,version);
+        _Text(TITLE_Y,line,HEADING,false);
+        _Progress(0);
+        const bool isDone = SLTCopy(i,name,_Progress);
+        SLTReadSlot(i,&slots[i]);
+        if (!isDone) return SLTProblem();
+        *isUpdated = true;
+    }
+    return NULL;
+}
+
+//
+//      Bring one up to date from GitHub, on the card and in the slots. It is only fetched if what is on the card is older.
+//
+static const char *_RefreshOne(const SLTSYSTEM *s,bool *isUpdated) {
+    char line[COLUMNS+1],version[32],url[256],file[FS_MAXFILENAMESIZE+1];
+    const ENTRY *e = _OnCard(s);
+    bool isInSlot = false,isOld = false;
     for (int i = 1;i <= SLT_SLOTS;i++) if (_IsSystem(&slots[i],s)) isInSlot = true;
-    if (!isOnCard && !isInSlot) return NULL;
+    if (e == NULL && !isInSlot) return NULL;
     snprintf(line,sizeof(line),"Checking %.32s",s->title);
     _Text(TITLE_Y,line,HEADING,false);
     snprintf(url,sizeof(url),LATEST,s->repository);
     if (!NETLatest(url,version,sizeof(version))) return NETProblem();
 
-    snprintf(name,sizeof(name),SYSTEMS "/%s-board.bin",s->project);                 // Copies with other names are left alone
-    SLTPROGRAM onCard;
-    const bool isFileOld = !SLTReadFile(name,&onCard) || !_IsSystem(&onCard,s) || _IsOlder(&onCard,version);
-    bool isOld = isOnCard && isFileOld;
-    for (int i = 1;i <= SLT_SLOTS;i++) if (_IsSystem(&slots[i],s) && _IsOlder(&slots[i],version)) isOld = true;
-    if (!isOld) return NULL;
+    if (e != NULL) isOld = _IsOlder(&e->program,version);
+    else for (int i = 1;i <= SLT_SLOTS;i++) if (_IsSystem(&slots[i],s) && _IsOlder(&slots[i],version)) isOld = true;
+    if (!isOld) return NULL;                                                        // (The slots have had what is on the card.)
     snprintf(line,sizeof(line),"Updating %.24s to %.12s",s->title,version);
     _Text(TITLE_Y,line,HEADING,false);
-    if (isFileOld && !_Fetch(s)) return NETProblem();
-    for (int i = 1;i <= SLT_SLOTS;i++) {
-        if (!_IsSystem(&slots[i],s) || !_IsOlder(&slots[i],version)) continue;
-        _Progress(0);
-        const bool isDone = SLTCopy(i,name,_Progress);
-        SLTReadSlot(i,&slots[i]);
-        if (!isDone) return SLTProblem();
-    }
-    (*updated)++;
-    return NULL;
+    if (!_Fetch(s)) return NETProblem();
+    *isUpdated = true;
+    snprintf(file,sizeof(file),"%s-board.bin",s->project);
+    return _UpdateSlots(s,file,version,isUpdated);
 }
 
+//
+//      The slots from the card first, which needs no network. Then GitHub.
+//
 static void _Refresh(void) {
     char line[COLUMNS+1];
     const char *why = NULL;
+    bool isUpdated[SLT_SYSTEMS] = { false };
     int updated = 0;
-    _Message("Asking GitHub");
-    for (int i = 0;i < SLT_SYSTEMS && why == NULL;i++) why = _RefreshOne(&sltSystems[i],&updated);
+    for (int i = 0;i < SLT_SYSTEMS && why == NULL;i++) {
+        const ENTRY *e = _OnCard(&sltSystems[i]);
+        if (e != NULL) why = _UpdateSlots(&sltSystems[i],e->file,e->program.version,&isUpdated[i]);
+    }
+    if (why == NULL) _Message("Asking GitHub");
+    for (int i = 0;i < SLT_SYSTEMS && why == NULL;i++) why = _RefreshOne(&sltSystems[i],&isUpdated[i]);
+    for (int i = 0;i < SLT_SYSTEMS;i++) updated += isUpdated[i];
     _ShowFiles();                                                                   // With their versions now
-    if (why != NULL) { _Message(why);return; }
-    if (updated == 0) strcpy(line,"Everything is up to date");
+    if (why != NULL && updated == 0) snprintf(line,sizeof(line),"%s",why);
+    else if (why != NULL) snprintf(line,sizeof(line),"%d updated. %s",updated,why);
+    else if (updated == 0) strcpy(line,"Everything is up to date");
     else snprintf(line,sizeof(line),"%d updated",updated);
     _Message(line);
 }
