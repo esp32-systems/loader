@@ -13,7 +13,6 @@
 //      The first part of it is written last, so a slot that wasn't finished isn't taken for a program.
 //
 
-#ifndef RUNTIME
 #include <string.h>
 #include "slots_module.h"
 #include "storage_module.h"
@@ -43,7 +42,6 @@ static bool _Describe(const uint8_t *start,SLTPROGRAM *p) {
     if (start[0] != 0xE9 || d->magic_word != ESP_APP_DESC_MAGIC_WORD) return false;
     p->isUsed = true;
     memcpy(p->project,d->project_name,32);memcpy(p->version,d->version,32);
-    memcpy(p->description,d,SLT_DESCRIPTION);
     return true;
 }
 
@@ -64,6 +62,7 @@ bool SLTReadFile(char *name,SLTPROGRAM *p) {
     if (h < 0) return _Fail("It can't be read");
     const int32_t offset = _Offset(h);
     const bool ok = offset >= 0 && FSSeek(h,offset) >= 0 && FSRead(h,start,sizeof(start)) == sizeof(start) && _Describe((uint8_t *)start,p);
+    if (ok) p->size = FSSize(h) - offset;
     FSClose(h);
     return ok ? true : _Fail("It isn't a program for this board");
 }
@@ -73,15 +72,6 @@ void SLTReadSlot(int slot,SLTPROGRAM *p) {
     const esp_partition_t *partition = _Partition(slot);
     memset(p,0,sizeof(*p));
     if (partition != NULL && esp_partition_read(partition,0,start,sizeof(start)) == ESP_OK) _Describe((uint8_t *)start,p);
-}
-
-int SLTFind(const SLTPROGRAM *p) {
-    static SLTPROGRAM q;
-    for (int slot = 1;slot <= SLT_SLOTS;slot++) {
-        SLTReadSlot(slot,&q);
-        if (q.isUsed && memcmp(p->description,q.description,SLT_DESCRIPTION) == 0) return slot;
-    }
-    return 0;
 }
 
 bool SLTCopy(int slot,char *name,void (*progress)(int percent)) {
@@ -125,4 +115,3 @@ void SLTStart(int slot) {
     if (e != ESP_OK) { _Fail("What is in the slot is damaged");return; }
     esp_restart();
 }
-#endif

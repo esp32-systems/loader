@@ -48,9 +48,12 @@ prepare:
 
 compile: prepare
 	$(PIOENV) $(PIO) run $(PIOPROJECT)
+	python3 $(ROOTDIR)scripts/image.py $(BOARDBUILD)/p4 $(BOARDBUILD)/$(APPNAME)-board.bin
 
-upload: prepare
-	$(PIOENV) $(PIO) run $(PIOPROJECT) -t upload --upload-port $(SERIAL_PORT)
+#       PlatformIO would put the launcher in the first slot for a system, so image.py makes the file, and this sends it.
+#
+upload: compile
+	python3 $(ROOTDIR)scripts/flash.py $(BOARDBUILD)/$(APPNAME)-board.bin $(SERIAL_PORT)
 
 serial:
 	picocom -b $(SERIAL_BAUD_RATE) $(SERIAL_PORT)
@@ -62,4 +65,3 @@ all: upload serial
 
 .PHONY: prepare compile upload serial clean all
 
-include $(BUILDENVDIR)emulator.make

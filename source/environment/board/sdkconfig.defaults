@@ -57,3 +57,7 @@ CONFIG_FATFS_USE_FASTSEEK=y
 #       the launcher at the next restart, whatever the reason.
 #
 CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+#
+#       The memory is tested by each system as it starts, which takes a second. Once is enough.
+#
+CONFIG_SPIRAM_MEMTEST=n

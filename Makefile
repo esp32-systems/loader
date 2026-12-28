@@ -12,24 +12,18 @@
 #		make / make build 	compile every app for the board
 #		make clean 			remove every app's build directory
 #		make list 			show the apps that will be processed
-#		make emulators		build every app for the PC (SDL3), into build/<app>
+#		make		build every app for the PC (SDL3), into build/<app>
 #
 # *******************************************************************************************
 
 APPS := $(patsubst %/Makefile,%,$(wildcard source/loader/Makefile) $(wildcard source/tests/*/Makefile))
 
-.PHONY: build compile clean list emulators
+.PHONY: build compile clean list
 
 build compile clean:
 	@for app in $(APPS); do \
 		echo "==== $$app : $@ ====" ; \
 		$(MAKE) -C $$app $(if $(filter build,$@),compile,$@) || exit 1; \
-	done
-
-emulators:
-	@for app in $(APPS); do \
-		echo "==== $$app : emulator ====" ; \
-		$(MAKE) -C $$app emulator || exit 1; \
 	done
 
 list:

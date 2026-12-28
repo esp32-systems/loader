@@ -345,6 +345,7 @@ static void _Execute(void) {
         return;
     } else if (strcmp(word,"BYE") == 0) { _Reply("OK"); }
     else if (strcmp(word,"STATUS") == 0) _Reply("OK 0 0 0");
+    else if (strcmp(word,"PAUSE") == 0 || strcmp(word,"RESUME") == 0) _Reply("OK");    // (There is no machine to stop.)
     else if (strcmp(word,"DIR") == 0) _Dir();
     else if (strcmp(word,"READ") == 0) _Read();
     else if (strcmp(word,"WRITE") == 0) _Write();
