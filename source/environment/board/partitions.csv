@@ -1,0 +1,17 @@
+#
+#       The board's 16MB of flash, as eight slots of 2MB. The first has the bootloader, this table and the launcher. The
+#       others each hold a system : a program as it is released, as they can all run from anywhere in flash.
+#
+#       otadata says which one to start, once. Then it is the launcher again (CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE).
+#
+nvs,        data,   nvs,        0x9000,     0x4000
+otadata,    data,   ota,        0xD000,     0x2000
+phy_init,   data,   phy,        0xF000,     0x1000
+launcher,   app,    factory,    0x10000,    0x1F0000
+slot1,      app,    ota_0,      0x200000,  2M
+slot2,      app,    ota_1,      0x400000,  2M
+slot3,      app,    ota_2,      0x600000,  2M
+slot4,      app,    ota_3,      0x800000,  2M
+slot5,      app,    ota_4,      0xA00000,  2M
+slot6,      app,    ota_5,      0xC00000,  2M
+slot7,      app,    ota_6,      0xE00000,  2M
