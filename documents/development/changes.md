@@ -1,6 +1,6 @@
 # Changes
 
-## Since version 1.1
+## Version 1.2
 
 - Every system's directories are made on the card when the board starts, and not only when it is put in a slot. So ROMs and games can be put there first.
 - The Commodore 64, the Macintosh LC and the Spectrum are in the list.
