@@ -35,9 +35,9 @@ You can use a web page instead of the esptool program. It needs Chrome or Edge o
 
 With a network cable in the board, the menu fetches them from GitHub : see [usage.md](usage.md).
 
-Without one, make a folder `systems` on the SD card, and copy the emulators' board files into it, such as `nes-board.bin`. Each emulator's releases on GitHub have one. To update one later, copy the newer file there, and use Refresh in the menu : it needs no network for that.
+Without one, make a folder `systems` on the SD card, and `binaries` in that, and copy the emulators' board files there, such as `nes-board.bin`. Each emulator's releases on GitHub have one. To update one later, copy the newer file there, and use Refresh in the menu : it needs no network for that.
 
-Many of them need ROMs or games on the SD card too. Each one's own `install.md` and `roms.md` say which, and where they go.
+Many of them need ROMs or games on the SD card too. Each one's own `install.md` and `roms.md` say which, and where they go. The launcher makes the directories for them when it installs a system.
 
 ## Going back to one emulator
 

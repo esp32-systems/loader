@@ -10,11 +10,11 @@
 // *******************************************************************************************
 
 //      The first has the slots and what is in them. Return runs one, and it is the one that starts from then on. Tab goes to the
-//      second, which has the programs in /systems, and in magenta those that are only on GitHub. Return there puts one in the
-//      slot, over what was in it. If it is on GitHub it is fetched to /systems first. Tab there brings
+//      second, which has the programs in /systems/binaries, and in magenta those that are only on GitHub. Return there puts one in the
+//      slot, over what was in it. If it is on GitHub it is fetched to there first. Tab there brings
 //      the slots up to date from the card, and then both from GitHub.
 //
-//      The slot that starts is kept in /systems/selected.txt.
+//      The slot that starts is kept in selected.txt, there.
 //
 
 #include "loader.h"
@@ -22,8 +22,8 @@
 #include "usb_keycodes.h"
 #include <strings.h>
 
-#define SYSTEMS         "/systems"
-#define SELECTED        "/systems/selected.txt"
+#define SYSTEMS         "/systems/binaries"
+#define SELECTED        SYSTEMS "/selected.txt"
 #define GITHUB          "https://github.com/esp32-systems/%s/releases/latest/download/%s"
 #define LATEST          "https://github.com/esp32-systems/%s/releases/latest"
 #define MOST            (256)
@@ -80,7 +80,7 @@ int MENReadSelected(void) {
 static void _WriteSelected(void) {
     char text[8];
     snprintf(text,sizeof(text),"%d\n",slot);
-    FSCreateDirectory(SYSTEMS);
+    FSCreateDirectory("/systems");FSCreateDirectory(SYSTEMS);
     const int32_t h = FSOpenMode(SELECTED,FSMODE_WRITE | FSMODE_CREATE);
     if (h < 0) return;                                                              // (No card. It runs, but isn't kept.)
     FSWrite(h,text,strlen(text));FSClose(h);
@@ -216,13 +216,13 @@ static void _Progress(int percent) {                                            
 }
 
 //
-//      The newest of a system, from GitHub to /systems. false : there is a message.
+//      The newest of a system, from GitHub to SYSTEMS. false : there is a message.
 //
 static bool _Fetch(const SLTSYSTEM *s) {
     char name[FS_MAXFILENAMESIZE * 2],url[256];
     snprintf(name,sizeof(name),SYSTEMS "/%s-board.bin",s->project);
     snprintf(url,sizeof(url),GITHUB,s->repository,name + sizeof(SYSTEMS));
-    FSCreateDirectory(SYSTEMS);
+    FSCreateDirectory("/systems");FSCreateDirectory(SYSTEMS);
     barColour = ONLINE;_Progress(0);
     const bool isHere = NETDownload(url,name,_Progress);
     barColour = BAR;
@@ -256,6 +256,20 @@ static const ENTRY *_OnCard(const SLTSYSTEM *s) {
 }
 
 //
+//      Somewhere on the card for a system's games, and for its ROMs, if they aren't there. (No card : nothing is made.)
+//
+static void _MakeDirectories(const SLTPROGRAM *p) {
+    static char *const places[] = { "","/systems/roms" };
+    char name[FS_MAXFILENAMESIZE * 2];
+    if (!p->isUsed || !STGIsAvailable()) return;
+    FSCreateDirectory("/systems");FSCreateDirectory("/systems/roms");
+    for (int i = 0;i < SLT_SYSTEMS;i++) {
+        if (!_IsSystem(p,&sltSystems[i])) continue;
+        for (int j = 0;j < 2;j++) { snprintf(name,sizeof(name),"%s/%s",places[j],sltSystems[i].repository);FSCreateDirectory(name); }
+    }
+}
+
+//
 //      Put a file in every slot that has an older one. The result is why it stopped, or NULL.
 //
 static const char *_UpdateSlots(const SLTSYSTEM *s,const char *file,const char *version,bool *isUpdated) {
@@ -269,6 +283,7 @@ static const char *_UpdateSlots(const SLTSYSTEM *s,const char *file,const char *
         const bool isDone = SLTCopy(i,name,_Progress);
         SLTReadSlot(i,&slots[i]);
         if (!isDone) return SLTProblem();
+        _MakeDirectories(&slots[i]);
         *isUpdated = true;
     }
     return NULL;
@@ -336,7 +351,7 @@ static void _PutInSlot(void) {
     _Progress(0);
     const bool isDone = SLTCopy(slot,name,_Progress);
     SLTReadSlot(slot,&slots[slot]);
-    if (isDone) isFiles = false;
+    if (isDone) { _MakeDirectories(&slots[slot]);isFiles = false; }
     _Draw();
     if (!isDone) _Message(SLTProblem());
 }
