@@ -34,6 +34,7 @@ const SLTSYSTEM sltSystems[SLT_SYSTEMS] = {
     { "c128","Commodore 128","commodore-128" },
     { "c64","Commodore 64","commodore-64" },
     { "c65","Commodore 65","commodore-65" },
+    { "c900","Commodore 900","commodore-900" },
     { "cadr","MIT CADR","cadr" },
     { "cassvision","Epoch Cassette Vision","epoch-cassettevision" },
     { "coco","Tandy CoCo and Dragon","tandy-coco-dragon" },
@@ -77,7 +78,8 @@ const SLTSYSTEM sltSystems[SLT_SYSTEMS] = {
     { "vic20","Commodore VIC-20","commodore-vic20" },
     { "x16","Commander X16","commander-x16" },
     { "x1","Sharp X1","sharp-x1" },
-    { "x65","X65","x65" }
+    { "x65","X65","x65" },
+    { "zx81","Sinclair ZX81","sinclair-zx81" }
 };
 
 const char *SLTTitle(const SLTPROGRAM *p) {

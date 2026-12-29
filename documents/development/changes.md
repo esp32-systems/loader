@@ -1,5 +1,9 @@
 # Changes
 
+## Version 1.3
+
+- The Commodore 900 and the Sinclair ZX81 are in the list.
+
 ## Version 1.2
 
 - Every system's directories are made on the card when the board starts, and not only when it is put in a slot. So ROMs and games can be put there first.
