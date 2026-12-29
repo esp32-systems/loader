@@ -49,7 +49,7 @@ A gamepad works in both : the pad, A for Return, B for Escape, and Y for Tab.
 
 The systems are in `/systems/binaries`, as `.bin` files. (`/systems/roms` has each one's ROMs.) What is fetched from GitHub is kept there, so it is only fetched once. You can also copy a release's `-board.bin` file there yourself, under any name that ends in `.bin` : the launcher looks inside it for which system and version it is. If there are several of one system, Refresh uses the newest. `/systems/binaries/selected.txt` has the number of the slot that starts. Every system uses the same card, and has its own folders on it.
 
-When a system is put in a slot, two directories are made for it on the card, if they aren't there : one for its games, such as `/acorn-atom`, and one for its ROMs, such as `/systems/roms/acorn-atom`. They have the system's name on GitHub.
+Each time the board starts with the launcher, two directories are made on the card for every system in the list, if they aren't there : one for its games, such as `/acorn-atom`, and one for its ROMs, such as `/systems/roms/acorn-atom`. They have the system's name on GitHub.
 
 The Lisp machine isn't in the list, as it is too big for a slot.
 

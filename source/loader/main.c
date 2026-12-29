@@ -34,6 +34,9 @@ int MAINPROGRAM(void) {
     STGInitialise();
     KBDInitialise();
     const int slot = MENReadSelected();
+    const uint32_t start = COMClock();
+    MENMakeDirectories();
+    LOG("The card's directories took %dms",(int)(COMClock() - start));
     SLTPROGRAM p;
     if (slot != 0) SLTReadSlot(slot,&p);
     if (!SLTIsMenuWanted() && slot != 0 && p.isUsed && !_IsMenuWanted()) SLTStart(slot);

@@ -11,5 +11,6 @@
 
 #pragma once
 
+void MENMakeDirectories(void);                                                      // Every system's, on the card
 void MENRun(void);                                                                  // Never returns
 int MENReadSelected(void);                                                          // The slot to start, or 0

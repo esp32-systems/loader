@@ -256,15 +256,15 @@ static const ENTRY *_OnCard(const SLTSYSTEM *s) {
 }
 
 //
-//      Somewhere on the card for a system's games, and for its ROMs, if they aren't there. (No card : nothing is made.)
+//      Somewhere on the card for each system's games, and for its ROMs, if they aren't there, whether or not it is in a slot : so
+//      they can be filled before it is. (No card : nothing is made.)
 //
-static void _MakeDirectories(const SLTPROGRAM *p) {
+void MENMakeDirectories(void) {
     static char *const places[] = { "","/systems/roms" };
     char name[FS_MAXFILENAMESIZE * 2];
-    if (!p->isUsed || !STGIsAvailable()) return;
-    FSCreateDirectory("/systems");FSCreateDirectory("/systems/roms");
+    if (!STGIsAvailable()) return;
+    FSCreateDirectory("/systems");FSCreateDirectory(SYSTEMS);FSCreateDirectory("/systems/roms");
     for (int i = 0;i < SLT_SYSTEMS;i++) {
-        if (!_IsSystem(p,&sltSystems[i])) continue;
         for (int j = 0;j < 2;j++) { snprintf(name,sizeof(name),"%s/%s",places[j],sltSystems[i].repository);FSCreateDirectory(name); }
     }
 }
@@ -283,7 +283,6 @@ static const char *_UpdateSlots(const SLTSYSTEM *s,const char *file,const char *
         const bool isDone = SLTCopy(i,name,_Progress);
         SLTReadSlot(i,&slots[i]);
         if (!isDone) return SLTProblem();
-        _MakeDirectories(&slots[i]);
         *isUpdated = true;
     }
     return NULL;
@@ -351,7 +350,7 @@ static void _PutInSlot(void) {
     _Progress(0);
     const bool isDone = SLTCopy(slot,name,_Progress);
     SLTReadSlot(slot,&slots[slot]);
-    if (isDone) { _MakeDirectories(&slots[slot]);isFiles = false; }
+    if (isDone) isFiles = false;
     _Draw();
     if (!isDone) _Message(SLTProblem());
 }
