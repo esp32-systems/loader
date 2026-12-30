@@ -49,6 +49,7 @@ const SLTSYSTEM sltSystems[SLT_SYSTEMS] = {
     { "gametank","GameTank","gametank" },
     { "genesis","Sega Genesis","genesis" },
     { "iigs","Apple IIgs","apple-iigs" },
+    { "interact","Interact","interact" },
     { "intv","Mattel Intellivision","mattel-intellivision" },
     { "lynx","Camputers Lynx","camputers-lynx" },
     { "microbee","MicroBee","microbee" },

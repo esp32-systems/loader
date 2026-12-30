@@ -1,5 +1,9 @@
 # Changes
 
+## Version 1.4
+
+- The Interact Family Computer is in the list.
+
 ## Version 1.3
 
 - The Commodore 900 and the Sinclair ZX81 are in the list.
