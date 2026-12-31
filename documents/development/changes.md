@@ -1,5 +1,9 @@
 # Changes
 
+## Version 1.5
+
+- The Foenix F256 and the Tandy MC-10 are in the list.
+
 ## Version 1.4
 
 - The Interact Family Computer is in the list.
