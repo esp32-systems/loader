@@ -16,10 +16,13 @@
 //
 //      The slot that starts is kept in selected.txt, there.
 //
+//      It looks like the MEGA65's own menu of cores. look.h has the colours, the sizes and the words.
+//
 
 #include "loader.h"
 #include "menu.h"
 #include "usb_keycodes.h"
+#include "look.h"
 #include <strings.h>
 
 #define SYSTEMS         "/systems/binaries"
@@ -27,26 +30,6 @@
 #define GITHUB          "https://github.com/esp32-systems/%s/releases/latest/download/%s"
 #define LATEST          "https://github.com/esp32-systems/%s/releases/latest"
 #define MOST            (256)
-#define SCALE           (3)                                                         // Across. Text is twice as high as it is wide
-#define DOWN            (SCALE * 2)
-#define COLUMNS         (49)                                                        // 70% of the display each way, so 15% is border
-#define WIDTH           (DSP_WIDTH * 70 / 100)
-#define HEIGHT          (DSP_HEIGHT * 70 / 100)
-#define LEFT            ((DSP_WIDTH - WIDTH) / 2)
-#define TOP             ((DSP_HEIGHT - HEIGHT) / 2)
-#define TEXT_HEIGHT     (8 * DOWN)
-#define SPACING         (4)                                                         // Lines between entries
-#define TITLE_Y         (TOP + 6)
-#define LIST_Y          (TITLE_Y + TEXT_HEIGHT + 16)
-#define HELP_Y          (LIST_Y + LIST_ROWS * (TEXT_HEIGHT + SPACING) + 14)         // Messages are here too, until a key
-#define LIST_ROWS       (7)
-
-#define HEADING         (0x00FFFF)                                                  // The top line, and the keys at the bottom
-#define TEXT            (0xFF0000)                                                  // The rest, on the bar or not
-#define DEFAULT         (0x00A000)                                                  // but for the one that starts
-#define ONLINE          (0xFF00FF)                                                  // Not on the card
-#define BAR             (0xFFFF00)                                                  // The one chosen
-
 typedef struct {
     char file[FS_MAXFILENAMESIZE+1];
     SLTPROGRAM program;
@@ -92,65 +75,95 @@ static void _WriteSelected(void) {
 //
 // *******************************************************************************************
 
-static void _Text(int y,const char *s,uint32_t ink,bool isChosen) {                 // In the middle
-    const uint32_t paper = isChosen ? BAR : 0;
-    int length = strlen(s);
-    if (length > COLUMNS) length = COLUMNS;
-    const int left = (DSP_WIDTH - (length * 6 - 1) * SCALE) / 2;
-    DSPFillRect(LEFT,y,WIDTH,TEXT_HEIGHT,paper);
-    for (int column = 0;column < length;column++) {
-        const char c = s[column];
-        const uint8_t *glyph = commonFont + ((c < 0x20 || c > 0x7E ? '?' : c) - 0x20) * 5;
-        for (int i = 0;i < 40;i++) {
-            if (glyph[i / 8] & (1 << (i & 7))) DSPFillRect(left + (column * 6 + i / 8) * SCALE,y + SCALE + (i & 7) * DOWN,SCALE,DOWN,ink);
-        }
+//
+//      The display is COLUMNS by ROWS of square characters, in a border. The font's 5 dots across are made wider, and bolder.
+//
+static void _Character(int x,int y,char c,uint32_t ink,uint32_t paper) {
+    const uint8_t *glyph = commonFont + ((c < 0x20 || c > 0x7E ? '?' : c) - 0x20) * 5;
+    DSPFillRect(x,y,CELL,CELL,paper);
+    for (int i = 0;i < 40;i++) {
+        if (glyph[i / 8] & (1 << (i & 7))) DSPFillRect(x + (i / 8) * DOT_ACROSS,y + (i & 7) * DOT_DOWN,DOT_ACROSS + BOLD,DOT_DOWN,ink);
     }
-    DSPFlush(y,TEXT_HEIGHT);
+}
+
+static void _Print(int column,int row,const char *s,uint32_t ink,uint32_t paper) {
+    for (;*s != '\0' && column < COLUMNS;s++,column++) _Character(LEFT + column * CELL,TOP + row * CELL,*s,ink,paper);
+}
+
+static void _Clear(int row,int rows,uint32_t paper) { DSPFillRect(LEFT,TOP + row * CELL,COLUMNS * CELL,rows * CELL,paper); }
+static void _Show(int row,int rows) { DSPFlush(TOP + row * CELL,rows * CELL); }
+
+static void _Bar(int row,const char *s,uint32_t colour) {                           // A whole line, in reverse
+    _Clear(row,1,colour);_Print(0,row,s,SCREEN,colour);_Show(row,1);
+}
+
+static void _Title(const char *s) {                                                 // In the middle of the top line
+    char line[COLUMNS * 2];
+    const int length = strlen(s) > COLUMNS ? COLUMNS : strlen(s);
+    snprintf(line,sizeof(line),"%*s%s",(COLUMNS - length) / 2,"",s);
+    _Bar(0,line,FOOTER);
 }
 
 static bool isMessage = false;
-static void _Message(const char *s) { _Text(HELP_Y,s,TEXT,false);isMessage = true; }
+static void _Message(const char *s) { char line[COLUMNS * 2];snprintf(line,sizeof(line)," %s",s);_Bar(ROWS - 1,line,MESSAGE);isMessage = true; }
 static void _Help(void) {
-    _Text(HELP_Y,isFiles ? "Return : put it in   Tab : refresh   Esc : back" : "Return : run it     Tab : change it",HEADING,false);
+    if (isFiles) _Bar(ROWS - 2,FILES_HELP_1,FOOTER);
+    _Bar(ROWS - 1,isFiles ? FILES_HELP_2 : SLOTS_HELP,FOOTER);
     isMessage = false;
 }
 
 //
 //      A build that isn't a release has more after its version : v1.0-2-g48c3. One before any release has only the commit.
 //
-static void _Describe(const SLTPROGRAM *p,char *line) {
+static const char *_Version(const SLTPROGRAM *p) {
+    static char version[33];
     const char *v = p->version;
     const int length = (v[0] == 'v' && v[1] >= '0' && v[1] <= '9') ? (int)strcspn(v,"-") : 0;
-    snprintf(line,COLUMNS + 1,"%.32s%s%.*s",SLTTitle(p),length ? "   " : "",length,v);
+    snprintf(version,sizeof(version),"%.*s",length,v);
+    return version;
 }
 
-static void _DrawRow(int n) {
-    char line[COLUMNS+1] = "";
-    if (!isFiles) {
-        const SLTPROGRAM *p = &slots[n + 1];
-        if (p->isUsed) _Describe(p,line); else strcpy(line,"(empty)");
-        _Text(LIST_Y + n * (TEXT_HEIGHT + SPACING),line,(n + 1 == selected) ? DEFAULT : TEXT,n + 1 == slot);
-        return;
-    }
-    const int top = (entry >= LIST_ROWS) ? entry - LIST_ROWS + 1 : 0,i = top + n;
+//
+//      A slot has three lines : (1), or >1< for the one that starts, and its name, then its version. Slot 0 is this.
+//
+static void _DrawSlot(int n) {
+    const SLTPROGRAM *p = &slots[n];
+    const bool isUsed = n == 0 || p->isUsed,isChosen = n == slot;
+    const uint32_t colour = isUsed ? TEXT : EMPTY,ink = isChosen ? SCREEN : isUsed ? TEXT : EMPTY_TEXT,paper = isChosen ? colour : SCREEN;
+    char line[COLUMNS * 2];
+    _Clear(n * SLOT_ROWS,SLOT_ROWS,paper);
+    snprintf(line,sizeof(line),n == selected && n != 0 ? ">%d<  %.32s" : "(%d)  %.32s",n,n == 0 ? LAUNCHER : p->isUsed ? SLTTitle(p) : "EMPTY SLOT");
+    _Print(1,n * SLOT_ROWS + 1,line,ink,paper);
+    if (n != 0 && isUsed) _Print(6,n * SLOT_ROWS + 2,_Version(p),isChosen ? SCREEN : VERSION,paper);
+    _Show(n * SLOT_ROWS,SLOT_ROWS);
+}
+
+static void _DrawFile(int n) {
+    const int top = (entry >= LIST_ROWS) ? entry - LIST_ROWS + 1 : 0,i = top + n,row = LIST_ROW + n;
+    const bool isChosen = i < count && i == entry;
+    char line[COLUMNS * 2] = "";
+    const char *version = "";
+    uint32_t colour = TEXT;
     if (i < count) {
         const SLTPROGRAM *p = &entries[i].program;
-        if (entries[i].online != NULL) snprintf(line,sizeof(line),"%s",entries[i].online->title);
-        else if (p->isUsed && p->size <= SLT_SIZE) _Describe(p,line);
-        else snprintf(line,sizeof(line),"%.28s : %s",entries[i].file,p->isUsed ? "too big" : "not a system");
+        if (entries[i].online != NULL) { colour = ONLINE;snprintf(line,sizeof(line),"%.30s",entries[i].online->title);version = "GitHub"; }
+        else if (p->isUsed && p->size <= SLT_SIZE) { snprintf(line,sizeof(line),"%.30s",SLTTitle(p));version = _Version(p); }
+        else { colour = WRONG;snprintf(line,sizeof(line),"%.24s",entries[i].file);version = p->isUsed ? "too big" : "not a system"; }
     }
-    _Text(LIST_Y + n * (TEXT_HEIGHT + SPACING),line,(i < count && entries[i].online != NULL) ? ONLINE : TEXT,i < count && i == entry);
+    _Clear(row,1,isChosen ? colour : SCREEN);
+    _Print(1,row,line,isChosen ? SCREEN : colour,isChosen ? colour : SCREEN);
+    _Print(COLUMNS - 1 - strlen(version),row,version,isChosen ? SCREEN : colour,isChosen ? colour : SCREEN);
+    _Show(row,1);
 }
 
-static void _DrawRows(void) { for (int i = 0;i < (isFiles ? LIST_ROWS : SLT_SLOTS);i++) _DrawRow(i); }
+static void _DrawRows(void) { for (int i = 0;i < (isFiles ? LIST_ROWS : SLT_SLOTS + 1);i++) { if (isFiles) _DrawFile(i); else _DrawSlot(i); } }
 
 static void _Draw(void) {
-    char line[COLUMNS+1];
-    DSPFillRect(LEFT,TOP,WIDTH,HEIGHT,0);
-    if (!isFiles) strcpy(line,"Systems");
-    else if (slots[slot].isUsed) snprintf(line,sizeof(line),"Replace %.32s with",SLTTitle(&slots[slot]));
-    else strcpy(line,"Put in the empty slot");
-    _Text(TITLE_Y,line,HEADING,false);
+    char line[COLUMNS * 2];
+    DSPFillRect(0,0,DSP_WIDTH,DSP_HEIGHT,BORDER);
+    _Clear(0,ROWS,SCREEN);
+    snprintf(line,sizeof(line),FILES_TITLE,slot);
+    if (isFiles) _Title(line);
     _DrawRows();
     _Help();
     DSPFlush(0,DSP_HEIGHT);
@@ -162,14 +175,14 @@ static void _Draw(void) {
 //
 // *******************************************************************************************
 
-static const char *_Title(const ENTRY *e) { return e->online != NULL ? e->online->title : e->program.isUsed ? SLTTitle(&e->program) : ""; }
+static const char *_Name(const ENTRY *e) { return e->online != NULL ? e->online->title : e->program.isUsed ? SLTTitle(&e->program) : ""; }
 
 static int _Rank(const ENTRY *e) { return e->online != NULL ? 1 : e->program.isUsed ? 0 : 2; }
 
 static int _Compare(const void *a,const void *b) {                                  // On the card, then on GitHub, then what isn't a system
     const ENTRY *x = a,*y = b;
     if (_Rank(x) != _Rank(y)) return _Rank(x) - _Rank(y);
-    const int c = strcasecmp(_Title(x),_Title(y));
+    const int c = strcasecmp(_Name(x),_Name(y));
     return c ? c : strcasecmp(x->file,y->file);
 }
 
@@ -207,12 +220,13 @@ static void _ShowFiles(void) {
     _Draw();
 }
 
-static uint32_t barColour = BAR;
-static void _Progress(int percent) {                                                // A bar, filled from the left, over the help
-    DSPFillRect(LEFT,HELP_Y,WIDTH,TEXT_HEIGHT,barColour);
-    DSPFillRect(LEFT + SCALE,HELP_Y + SCALE,WIDTH - SCALE * 2,TEXT_HEIGHT - SCALE * 2,0);
-    DSPFillRect(LEFT + SCALE,HELP_Y + SCALE,(WIDTH - SCALE * 2) * percent / 100,TEXT_HEIGHT - SCALE * 2,barColour);
-    DSPFlush(HELP_Y,TEXT_HEIGHT);
+static uint32_t barColour = MESSAGE;
+static void _Progress(int percent) {                                                // The bottom line fills from the left
+    const int x = LEFT + CELL,width = (COLUMNS - 2) * CELL;
+    _Clear(ROWS - 1,1,SCREEN);
+    DSPFillRect(x,TOP + (ROWS - 1) * CELL + 2,width,CELL - 4,PROGRESS);
+    DSPFillRect(x,TOP + (ROWS - 1) * CELL + 2,width * percent / 100,CELL - 4,barColour);
+    _Show(ROWS - 1,1);
 }
 
 //
@@ -225,7 +239,7 @@ static bool _Fetch(const SLTSYSTEM *s) {
     FSCreateDirectory("/systems");FSCreateDirectory(SYSTEMS);
     barColour = ONLINE;_Progress(0);
     const bool isHere = NETDownload(url,name,_Progress);
-    barColour = BAR;
+    barColour = MESSAGE;
     if (!isHere) _Message(NETProblem());
     return isHere;
 }
@@ -273,12 +287,12 @@ void MENMakeDirectories(void) {
 //      Put a file in every slot that has an older one. The result is why it stopped, or NULL.
 //
 static const char *_UpdateSlots(const SLTSYSTEM *s,const char *file,const char *version,bool *isUpdated) {
-    char line[COLUMNS+1],name[FS_MAXFILENAMESIZE * 2];
+    char line[COLUMNS * 2],name[FS_MAXFILENAMESIZE * 2];
     snprintf(name,sizeof(name),SYSTEMS "/%s",file);
     for (int i = 1;i <= SLT_SLOTS;i++) {
         if (!_IsSystem(&slots[i],s) || !_IsOlder(&slots[i],version)) continue;
         snprintf(line,sizeof(line),"Updating %.24s to %.12s",s->title,version);
-        _Text(TITLE_Y,line,HEADING,false);
+        _Title(line);
         _Progress(0);
         const bool isDone = SLTCopy(i,name,_Progress);
         SLTReadSlot(i,&slots[i]);
@@ -292,13 +306,13 @@ static const char *_UpdateSlots(const SLTSYSTEM *s,const char *file,const char *
 //      Bring one up to date from GitHub, on the card and in the slots. It is only fetched if what is on the card is older.
 //
 static const char *_RefreshOne(const SLTSYSTEM *s,bool *isUpdated) {
-    char line[COLUMNS+1],version[32],url[256],file[FS_MAXFILENAMESIZE+1];
+    char line[COLUMNS * 2],version[32],url[256],file[FS_MAXFILENAMESIZE+1];
     const ENTRY *e = _OnCard(s);
     bool isInSlot = false,isOld = false;
     for (int i = 1;i <= SLT_SLOTS;i++) if (_IsSystem(&slots[i],s)) isInSlot = true;
     if (e == NULL && !isInSlot) return NULL;
     snprintf(line,sizeof(line),"Checking %.32s",s->title);
-    _Text(TITLE_Y,line,HEADING,false);
+    _Title(line);
     snprintf(url,sizeof(url),LATEST,s->repository);
     if (!NETLatest(url,version,sizeof(version))) return NETProblem();
 
@@ -306,7 +320,7 @@ static const char *_RefreshOne(const SLTSYSTEM *s,bool *isUpdated) {
     else for (int i = 1;i <= SLT_SLOTS;i++) if (_IsSystem(&slots[i],s) && _IsOlder(&slots[i],version)) isOld = true;
     if (!isOld) return NULL;                                                        // (The slots have had what is on the card.)
     snprintf(line,sizeof(line),"Updating %.24s to %.12s",s->title,version);
-    _Text(TITLE_Y,line,HEADING,false);
+    _Title(line);
     if (!_Fetch(s)) return NETProblem();
     *isUpdated = true;
     snprintf(file,sizeof(file),"%s-board.bin",s->project);
@@ -317,7 +331,7 @@ static const char *_RefreshOne(const SLTSYSTEM *s,bool *isUpdated) {
 //      The slots from the card first, which needs no network. Then GitHub.
 //
 static void _Refresh(void) {
-    char line[COLUMNS+1];
+    char line[COLUMNS * 2];
     const char *why = NULL;
     bool isUpdated[SLT_SYSTEMS] = { false };
     int updated = 0;
@@ -371,11 +385,11 @@ static void _Move(int by) {
         entry += by;
         if (entry < 0) entry = (by == -1 && was == 0) ? count - 1 : 0;
         if (entry >= count) entry = (by == 1) ? 0 : count - 1;
-        for (int i = 0;i < LIST_ROWS;i++) _DrawRow(i);
+        _DrawRows();
     } else {
         const int was = slot;
         slot = (slot - 1 + ((by > 0) ? 1 : SLT_SLOTS - 1)) % SLT_SLOTS + 1;
-        _DrawRow(was - 1);_DrawRow(slot - 1);
+        _DrawSlot(was);_DrawSlot(slot);
     }
 }
 
@@ -386,7 +400,7 @@ static void _Letter(char c) {
     if (isFiles) {
         for (int i = 1;i <= count;i++) {
             const int e = (entry + i) % count;
-            if ((_Title(&entries[e])[0] | 0x20) == c) { entry = e;_DrawRows();return; }
+            if ((_Name(&entries[e])[0] | 0x20) == c) { entry = e;_DrawRows();return; }
         }
     } else {
         for (int i = 0;i < SLT_SLOTS;i++) {
@@ -407,6 +421,12 @@ static void _Key(uint8_t code) {
         case KEY_TAB : if (isFiles) _Refresh(); else _ShowFiles();break;
         default :
             if (code == KEY_ESC && isFiles) { isFiles = false;_Draw(); }
+            else if (!isFiles && code >= KEY_1 && code < KEY_1 + SLT_SLOTS) {         // A number runs one, and with Ctrl changes it
+                const int was = slot;
+                slot = code - KEY_1 + 1;
+                _DrawSlot(was);_DrawSlot(slot);
+                if (KBDIsUSBKeyDown(KEY_LEFTCTRL) || KBDIsUSBKeyDown(KEY_RIGHTCTRL)) _ShowFiles(); else _RunSlot();
+            }
             else if (code >= KEY_A && code <= KEY_Z) _Letter(code - KEY_A + 'a');
             break;
     }
