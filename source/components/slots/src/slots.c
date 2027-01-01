@@ -132,3 +132,8 @@ void SLTStart(int slot) {
     REG_WRITE(LAUNCHER_REG,LAUNCHER_HERE);
     esp_restart();
 }
+
+/**
+ * @brief      The launcher's own version, which the build puts in it from the tag.
+ */
+const char *SLTOwnVersion(void) { return esp_app_get_description()->version; }

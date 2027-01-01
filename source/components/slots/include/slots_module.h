@@ -35,3 +35,4 @@ bool SLTCopy(int slot,char *name,void (*progress)(int percent));
 bool SLTIsMenuWanted(void);                                                         // Shift Pause was pressed in a system
 void SLTStart(int slot);                                                            // Only returns if it can't
 const char *SLTProblem(void);
+const char *SLTOwnVersion(void);                                                    // The launcher's, such as v1.11

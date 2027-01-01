@@ -86,3 +86,4 @@ bool NETDownload(const char *url,char *name,void (*progress)(int percent)) {
     _Wait(progress);
     return _Make(name,project,"v1.0");
 }
+const char *SLTOwnVersion(void) { return "on the PC"; }

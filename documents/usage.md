@@ -13,7 +13,7 @@ The system is stopped at once, as when the board is reset. Versions of the emula
 
 ## The systems
 
-The first menu has the seven slots, and what is in them. The one marked `>1<` is the one that starts by itself.
+The first menu has the launcher's own version at the top, then the seven slots, and what is in them. The one marked `>1<` is the one that starts by itself.
 
 | Key | |
 | --- | --- |

@@ -134,7 +134,7 @@ static void _DrawSlot(int n) {
     _Clear(n * SLOT_ROWS,SLOT_ROWS,paper);
     snprintf(line,sizeof(line),n == selected && n != 0 ? ">%d<  %.32s" : "(%d)  %.32s",n,n == 0 ? LAUNCHER : p->isUsed ? SLTTitle(p) : "Empty Slot");
     _Print(1,n * SLOT_ROWS + 1,line,ink,paper);
-    if (n != 0 && isUsed) _Print(6,n * SLOT_ROWS + 2,_Version(p),isChosen ? SCREEN : VERSION,paper);
+    if (isUsed) _Print(6,n * SLOT_ROWS + 2,_Version(p),isChosen ? SCREEN : VERSION,paper);
     _Show(n * SLOT_ROWS,SLOT_ROWS);
 }
 
@@ -465,6 +465,7 @@ void MENRun(void) {
     HIDInitialise();
     KBDSetKeyHandler(_Handler);
     for (int i = 1;i <= SLT_SLOTS;i++) SLTReadSlot(i,&slots[i]);
+    snprintf(slots[0].version,sizeof(slots[0].version),"%s",SLTOwnVersion());      // Shown under its name
     _Draw();
     if (SLTProblem()[0] != '\0') _Message(SLTProblem());
     while (COMAppRunning()) { COMUpdate();CTLUpdate();_Poll(); }

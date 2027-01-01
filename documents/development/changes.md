@@ -1,5 +1,9 @@
 # Changes
 
+## Version 1.11
+
+- The launcher's own version is under its name in the menu.
+
 ## Version 1.10
 
 - **New menus**, which look like the MEGA65's. 1 to 7 runs a slot, and Ctrl with 1 to 7 changes what is in it. The arrows, Return and Tab work as they did.
