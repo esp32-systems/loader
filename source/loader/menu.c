@@ -260,10 +260,10 @@ static const ENTRY *_OnCard(const SLTSYSTEM *s) {
 //      they can be filled before it is. (No card : nothing is made.)
 //
 void MENMakeDirectories(void) {
-    static char *const places[] = { "","/systems/roms" };
+    static char *const places[] = { "/software","/systems/roms" };
     char name[FS_MAXFILENAMESIZE * 2];
     if (!STGIsAvailable()) return;
-    FSCreateDirectory("/systems");FSCreateDirectory(SYSTEMS);FSCreateDirectory("/systems/roms");
+    FSCreateDirectory("/systems");FSCreateDirectory(SYSTEMS);FSCreateDirectory("/systems/roms");FSCreateDirectory("/software");
     for (int i = 0;i < SLT_SYSTEMS;i++) {
         for (int j = 0;j < 2;j++) { snprintf(name,sizeof(name),"%s/%s",places[j],sltSystems[i].repository);FSCreateDirectory(name); }
     }
