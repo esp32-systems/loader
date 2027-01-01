@@ -42,7 +42,7 @@
 //
 //      Words. 40 characters is the most.
 //
-#define LAUNCHER        "ESP32 SYSTEMS LAUNCHER"                                    // Slot 0
+#define LAUNCHER        "ESP Systems Launcher"                                      // Slot 0
 #define SLOTS_HELP      "  <1>-<7> Launch   <CTRL>+<1>-<7> Edit"
 #define FILES_TITLE     "Select system for slot %d"
 #define FILES_HELP_1    " <RETURN> Put in slot     <TAB> Refresh"

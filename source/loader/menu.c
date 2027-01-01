@@ -132,7 +132,7 @@ static void _DrawSlot(int n) {
     const uint32_t colour = isUsed ? TEXT : EMPTY,ink = isChosen ? SCREEN : isUsed ? TEXT : EMPTY_TEXT,paper = isChosen ? colour : SCREEN;
     char line[COLUMNS * 2];
     _Clear(n * SLOT_ROWS,SLOT_ROWS,paper);
-    snprintf(line,sizeof(line),n == selected && n != 0 ? ">%d<  %.32s" : "(%d)  %.32s",n,n == 0 ? LAUNCHER : p->isUsed ? SLTTitle(p) : "EMPTY SLOT");
+    snprintf(line,sizeof(line),n == selected && n != 0 ? ">%d<  %.32s" : "(%d)  %.32s",n,n == 0 ? LAUNCHER : p->isUsed ? SLTTitle(p) : "Empty Slot");
     _Print(1,n * SLOT_ROWS + 1,line,ink,paper);
     if (n != 0 && isUsed) _Print(6,n * SLOT_ROWS + 2,_Version(p),isChosen ? SCREEN : VERSION,paper);
     _Show(n * SLOT_ROWS,SLOT_ROWS);
