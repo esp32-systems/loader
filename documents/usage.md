@@ -13,28 +13,30 @@ The system is stopped at once, as when the board is reset. Versions of the emula
 
 ## The systems
 
-The first menu has the seven slots, and what is in them. The green one is the one that starts by itself.
+The first menu has the seven slots, and what is in them. The one marked `>1<` is the one that starts by itself.
 
 | Key | |
 | --- | --- |
+| 1 to 7 | Run that one |
+| Ctrl and 1 to 7 | Put something else in that one |
 | Up, Down | Choose one |
 | A letter | Go to the next one that starts with it |
-| Return | Run it. It is the one that starts from now on |
-| Tab | Put something else in the slot |
+| Return | Run the one that is chosen. What you run is what starts by itself from now on |
+| Tab | Put something else in the one that is chosen |
 
 ## Putting one in a slot
 
-The second menu has what can go in the slot. The red ones are on the SD card. The magenta ones aren't, but can be fetched from GitHub, which needs a network cable in the board.
+The second menu has what can go in the slot. Those with a version are on the SD card. Those that say GitHub aren't, but can be fetched from there, which needs a network cable in the board.
 
 | Key | |
 | --- | --- |
 | Up, Down, Page Up, Page Down | Choose one |
 | A letter | Go to the next one that starts with it |
-| Return | Put it in the slot, over what was there. A magenta one is fetched to the card first |
+| Return | Put it in the slot, over what was there. One from GitHub is fetched to the card first |
 | Tab | Refresh : bring everything up to date, as below |
 | Escape | Go back |
 
-A magenta bar shows a file being fetched, and a yellow one shows it going into the slot.
+The bar at the bottom says what it is doing, and how far it has got.
 
 **Refresh** does two things :
 

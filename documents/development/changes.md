@@ -1,5 +1,9 @@
 # Changes
 
+## Version 1.10
+
+- **New menus**, which look like the MEGA65's. 1 to 7 runs a slot, and Ctrl with 1 to 7 changes what is in it. The arrows, Return and Tab work as they did.
+
 ## Version 1.9
 
 - **Each system's directory on the card is in `/software`**, as the new version of each looks there : `/software/nes`, not `/nes`. The launcher makes them. Move your games and disks into them. The ROMs stay in `/systems/roms`.
