@@ -24,6 +24,7 @@ const SLTSYSTEM sltSystems[SLT_SYSTEMS] = {
     { "apple2","Apple II","apple-ii" },
     { "apple-macintosh-lc","Apple Macintosh LC","apple-macintosh-lc" },
     { "aquarius","Aquarius+","aquarius-plus" },
+    { "arcadia","Emerson Arcadia 2001","emerson-arcadia" },
     { "astrocade","Bally Astrocade","bally-astrocade" },
     { "atari-5200","Atari 5200","atari-5200" },
     { "atari7800","Atari 7800 and 2600","atari-7800" },

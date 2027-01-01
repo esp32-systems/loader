@@ -1,5 +1,9 @@
 # Changes
 
+## Version 1.8
+
+- The Emerson Arcadia 2001 is in the list.
+
 ## Version 1.7
 
 - The Bally Astrocade and the Magnavox Odyssey 2 are in the list.
