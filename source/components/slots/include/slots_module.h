@@ -28,7 +28,7 @@ void SLTReadSlot(int slot,SLTPROGRAM *p);
 const char *SLTTitle(const SLTPROGRAM *p);
 
 typedef struct { const char *project,*title,*repository; } SLTSYSTEM;
-#define SLT_SYSTEMS     (67)
+#define SLT_SYSTEMS     (70)
 extern const SLTSYSTEM sltSystems[SLT_SYSTEMS];                                     // All that are released
 
 bool SLTCopy(int slot,char *name,void (*progress)(int percent));

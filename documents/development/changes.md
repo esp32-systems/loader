@@ -1,5 +1,9 @@
 # Changes
 
+## Version 1.6
+
+- The VideoBrain, the RCA Studio II and III, and the Fairchild Channel F are in the list.
+
 ## Version 1.5
 
 - The Foenix F256 and the Tandy MC-10 are in the list.
