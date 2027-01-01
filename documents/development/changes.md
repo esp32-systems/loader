@@ -1,5 +1,9 @@
 # Changes
 
+## Version 1.9
+
+- **Each system's directory on the card is in `/software`**, as the new version of each looks there : `/software/nes`, not `/nes`. The launcher makes them. Move your games and disks into them. The ROMs stay in `/systems/roms`.
+
 ## Version 1.8
 
 - The Emerson Arcadia 2001 is in the list.
