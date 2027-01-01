@@ -1,5 +1,9 @@
 # Changes
 
+## Version 1.7
+
+- The Bally Astrocade and the Magnavox Odyssey 2 are in the list.
+
 ## Version 1.6
 
 - The VideoBrain, the RCA Studio II and III, and the Fairchild Channel F are in the list.
