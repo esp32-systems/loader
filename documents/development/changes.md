@@ -3,6 +3,7 @@
 ## Version 1.11
 
 - The launcher's own version is under its name in the menu.
+- An empty slot isn't marked as the one that starts by itself. It was if the board's flash had been erased, as the SD card remembers the slot.
 
 ## Version 1.10
 

@@ -465,6 +465,7 @@ void MENRun(void) {
     HIDInitialise();
     KBDSetKeyHandler(_Handler);
     for (int i = 1;i <= SLT_SLOTS;i++) SLTReadSlot(i,&slots[i]);
+    if (selected != 0 && !slots[selected].isUsed) { selected = 0;slot = 1; }        // The card's file remembers one that has gone
     snprintf(slots[0].version,sizeof(slots[0].version),"%s",SLTOwnVersion());      // Shown under its name
     _Draw();
     if (SLTProblem()[0] != '\0') _Message(SLTProblem());
