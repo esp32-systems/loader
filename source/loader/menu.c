@@ -297,7 +297,7 @@ static const char *_UpdateSlots(const SLTSYSTEM *s,const char *file,const char *
     char line[COLUMNS * 2],name[FS_MAXFILENAMESIZE * 2];
     snprintf(name,sizeof(name),SYSTEMS "/%s",file);
     for (int i = 1;i <= SLT_SLOTS;i++) {
-        if (!_IsSystem(&slots[i],s) || !_IsOlder(&slots[i],version)) continue;
+        if (i == SLTRunningSlot() || !_IsSystem(&slots[i],s) || !_IsOlder(&slots[i],version)) continue;
         snprintf(line,sizeof(line),"Updating %.24s to %.12s",s->title,version);
         _Title(line);
         _Progress(0);
@@ -388,6 +388,7 @@ static const char *_StartUpgrade(const SLTPROGRAM *p) {
     char line[COLUMNS * 2];
     int n = 1;
     while (n < SLT_SLOTS && slots[n].isUsed) n++;
+    if (SLTIsInSlot()) return "Restart to finish the last upgrade";
     if (!SLTCanUpgrade(NEW_LAUNCHER)) return SLTProblem();
     if (slots[n].isUsed) {
         snprintf(line,sizeof(line),"Keeping slot %d on the SD card",n);
@@ -486,6 +487,7 @@ static void _Refresh(void) {
 
 static void _PutInSlot(void) {
     if (count == 0) return;
+    if (slot == SLTRunningSlot()) { _Message("The new launcher is in this slot");return; }
     char name[FS_MAXFILENAMESIZE * 2];
     snprintf(name,sizeof(name),SYSTEMS "/%s",entries[entry].file);
     ENTRY *e = &entries[entry];

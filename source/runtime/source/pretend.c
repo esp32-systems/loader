@@ -89,6 +89,7 @@ bool NETDownload(const char *url,char *name,void (*progress)(int percent)) {
 const char *SLTOwnVersion(void) { return "on the PC"; }
 
 bool SLTIsInSlot(void) { return false; }
+int SLTRunningSlot(void) { return 0; }
 bool SLTCanUpgrade(char *name) { return true; }
 bool SLTSave(int slot,char *name,void (*progress)(int percent)) {
     SLTPROGRAM p;

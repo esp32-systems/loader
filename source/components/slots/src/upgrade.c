@@ -30,9 +30,11 @@
 #include "esp_image_format.h"
 #include "esp_heap_caps.h"
 #include "esp_system.h"
+#include "esp_err.h"
 #include "soc/soc.h"
 
 #define TABLE_SIZE      (0xC00)
+#define TRIES           (3)
 
 static const esp_partition_t *_Own(void) { return esp_partition_find_first(ESP_PARTITION_TYPE_APP,ESP_PARTITION_SUBTYPE_APP_FACTORY,NULL); }
 
@@ -70,6 +72,24 @@ bool SLTSave(int slot,char *name,void (*progress)(int percent)) {
 
 void SLTEmpty(int slot) { if (SLTPartition(slot) != NULL) esp_partition_erase_range(SLTPartition(slot),0,SLT_BLOCK); }
 
+int SLTRunningSlot(void) { return SLTIsInSlot() ? esp_ota_get_running_partition()->subtype - ESP_PARTITION_SUBTYPE_APP_OTA_MIN + 1 : 0; }
+
+static bool _Step(const char *what,esp_err_t e) {
+    if (e != ESP_OK) LOG("Replacing the launcher, %s : %s",what,esp_err_to_name(e));
+    return e == ESP_OK;
+}
+
+static bool _CopyTo(const esp_partition_t *to,const esp_partition_t *from,uint32_t size,uint8_t *block,void (*progress)(int percent)) {
+    for (uint32_t at = 0;at < size;at += SLT_BLOCK) {
+        if (!_Step("read",esp_partition_read(from,at,block,SLT_BLOCK))) return false;
+        if (!_Step("erase",esp_partition_erase_range(to,at,SLT_BLOCK))) return false;
+        if (!_Step("write",esp_partition_write(to,at,block,SLT_BLOCK))) return false;
+        const uint32_t done = at + SLT_BLOCK;
+        if (progress != NULL) progress(done >= size ? 100 : (int)((uint64_t)done * 100 / size));
+    }
+    return true;
+}
+
 /**
  * @brief      Copy this, which is in a slot, to the launcher's place, and start it there. It only returns if it can't : then
  *             it is still this one that starts.
@@ -79,16 +99,14 @@ void SLTInstall(void (*progress)(int percent)) {
     const esp_partition_pos_t where = { .offset = from->address,.size = from->size };
     esp_image_metadata_t image;
     uint8_t *block = heap_caps_malloc(SLT_BLOCK,MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
-    bool ok = block != NULL && to != NULL && esp_image_verify(ESP_IMAGE_VERIFY_SILENT,&where,&image) == ESP_OK && image.image_len <= to->size;
-    if (ok) ok = esp_ota_mark_app_valid_cancel_rollback() == ESP_OK;                // From here it is this that starts
-    for (uint32_t at = 0;ok && at < image.image_len;at += SLT_BLOCK) {
-        ok = esp_partition_read(from,at,block,SLT_BLOCK) == ESP_OK && esp_partition_erase_range(to,at,SLT_BLOCK) == ESP_OK &&
-                                                                       esp_partition_write(to,at,block,SLT_BLOCK) == ESP_OK;
-        const uint32_t done = at + SLT_BLOCK;
-        if (progress != NULL) progress(done >= image.image_len ? 100 : (int)((uint64_t)done * 100 / image.image_len));
+    bool ok = false;
+    if (block != NULL && to != NULL && _Step("itself",esp_image_verify(ESP_IMAGE_VERIFY,&where,&image)) && image.image_len <= to->size
+                      && _Step("mark",esp_ota_mark_app_valid_cancel_rollback())) {  // From here it is this that starts
+        for (int i = 0;i < TRIES && !ok;i++) {                                      // (Setting it checks the whole of it first.)
+            ok = _CopyTo(to,from,image.image_len,block,progress) && _Step("check",esp_ota_set_boot_partition(to));
+        }
     }
     free(block);
-    if (ok) ok = esp_ota_set_boot_partition(to) == ESP_OK;                          // (It checks the whole of it first.)
     LOG("The launcher in the flash : %s",ok ? "replaced" : "not replaced");
     if (!ok) { SLTFail("The launcher couldn't be replaced");return; }
     SLTWantMenu();
