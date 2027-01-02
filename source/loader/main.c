@@ -31,9 +31,9 @@ static bool _IsMenuWanted(void) {
 }
 
 int MAINPROGRAM(void) {
+    if (SLTIsInSlot()) { SLTStopUSB();MENInstall(); }                               // This is a new launcher. (It only returns if it can't.)
     STGInitialise();
     KBDInitialise();
-    if (SLTIsInSlot()) MENInstall();                                                // This is a new launcher. (It only returns if it can't.)
     const int slot = MENReadSelected();
     const uint32_t start = COMClock();
     MENMakeDirectories();

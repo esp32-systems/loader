@@ -32,6 +32,8 @@
 #include "esp_system.h"
 #include "esp_err.h"
 #include "soc/soc.h"
+#include "esp_private/periph_ctrl.h"
+#include "hal/usb_utmi_ll.h"
 
 #define TABLE_SIZE      (0xC00)
 #define TRIES           (3)
@@ -79,15 +81,38 @@ static bool _Step(const char *what,esp_err_t e) {
     return e == ESP_OK;
 }
 
-static bool _CopyTo(const esp_partition_t *to,const esp_partition_t *from,uint32_t size,uint8_t *block,void (*progress)(int percent)) {
+//
+//      Each block is read back, and compared with a second reading of what it is from : once, some of it was wrong, as if the
+//      USB had written over it in memory. blocks is two of them.
+//
+static bool _CopyTo(const esp_partition_t *to,const esp_partition_t *from,uint32_t size,uint8_t *blocks,void (*progress)(int percent)) {
+    uint8_t *check = blocks + SLT_BLOCK;
     for (uint32_t at = 0;at < size;at += SLT_BLOCK) {
-        if (!_Step("read",esp_partition_read(from,at,block,SLT_BLOCK))) return false;
-        if (!_Step("erase",esp_partition_erase_range(to,at,SLT_BLOCK))) return false;
-        if (!_Step("write",esp_partition_write(to,at,block,SLT_BLOCK))) return false;
+        bool isRight = false;
+        for (int i = 0;i < TRIES && !isRight;i++) {
+            if (!_Step("read",esp_partition_read(from,at,blocks,SLT_BLOCK))) return false;
+            if (!_Step("erase",esp_partition_erase_range(to,at,SLT_BLOCK))) return false;
+            if (!_Step("write",esp_partition_write(to,at,blocks,SLT_BLOCK))) return false;
+            if (!_Step("read",esp_partition_read(to,at,check,SLT_BLOCK))) return false;
+            if (!_Step("read",esp_partition_read(from,at,blocks,SLT_BLOCK))) return false;
+            isRight = memcmp(blocks,check,SLT_BLOCK) == 0;
+            if (!isRight) LOG("Replacing the launcher : the block at %X was wrong",(unsigned)at);
+        }
+        if (!isRight) return false;
         const uint32_t done = at + SLT_BLOCK;
         if (progress != NULL) progress(done >= size ? 100 : (int)((uint64_t)done * 100 / size));
     }
     return true;
+}
+
+//
+//      A restart doesn't stop the USB, and it goes on using the memory of the program before. Here it is never started.
+//
+void SLTStopUSB(void) {
+    PERIPH_RCC_ATOMIC() {
+        usb_utmi_ll_enable_bus_clock(true);
+        usb_utmi_ll_reset_register();
+    }
 }
 
 /**
@@ -98,15 +123,15 @@ void SLTInstall(void (*progress)(int percent)) {
     const esp_partition_t *from = esp_ota_get_running_partition(),*to = _Own();
     const esp_partition_pos_t where = { .offset = from->address,.size = from->size };
     esp_image_metadata_t image;
-    uint8_t *block = heap_caps_malloc(SLT_BLOCK,MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
+    uint8_t *blocks = heap_caps_malloc(SLT_BLOCK * 2,MALLOC_CAP_SPIRAM);
     bool ok = false;
-    if (block != NULL && to != NULL && _Step("itself",esp_image_verify(ESP_IMAGE_VERIFY,&where,&image)) && image.image_len <= to->size
+    if (blocks != NULL && to != NULL && _Step("itself",esp_image_verify(ESP_IMAGE_VERIFY,&where,&image)) && image.image_len <= to->size
                       && _Step("mark",esp_ota_mark_app_valid_cancel_rollback())) {  // From here it is this that starts
         for (int i = 0;i < TRIES && !ok;i++) {                                      // (Setting it checks the whole of it first.)
-            ok = _CopyTo(to,from,image.image_len,block,progress) && _Step("check",esp_ota_set_boot_partition(to));
+            ok = _CopyTo(to,from,image.image_len,blocks,progress) && _Step("check",esp_ota_set_boot_partition(to));
         }
     }
-    free(block);
+    free(blocks);
     LOG("The launcher in the flash : %s",ok ? "replaced" : "not replaced");
     if (!ok) { SLTFail("The launcher couldn't be replaced");return; }
     SLTWantMenu();

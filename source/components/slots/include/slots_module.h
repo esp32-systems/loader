@@ -42,6 +42,7 @@ const char *SLTOwnVersion(void);                                                
 #define SLT_LAUNCHER    "loader"                                                    // Its project
 
 bool SLTIsInSlot(void);                                                             // This is the new one, in a slot
+void SLTStopUSB(void);                                                              // Before it is started
 int SLTRunningSlot(void);                                                           // Which, or 0
 bool SLTCanUpgrade(char *name);                                                     // Is a file a launcher that can go on
 bool SLTSave(int slot,char *name,void (*progress)(int percent));                    // A whole slot, for SLTCopy() to put back
