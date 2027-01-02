@@ -33,6 +33,7 @@
 #define GITHUB          "https://github.com/esp32-systems/%s/releases/latest/download/%s"
 #define LATEST          "https://github.com/esp32-systems/%s/releases/latest"
 #define MOST            (256)
+#define TRIAL_MS        (3000)                                                      // A new launcher runs for this before it is kept
 #define NEW_LAUNCHER    SYSTEMS "/" SLT_LAUNCHER "-board.bin"
 #define UPGRADE         "/systems/upgrade.txt"                                      // <slot> <1 if it was in use> <new version>
 #define KEPT            "/systems/upgrade.bin"                                      // What was in it
@@ -608,5 +609,11 @@ void MENRun(void) {
     _Draw();
     if (said != NULL) _Message(said);
     else if (SLTProblem()[0] != '\0') _Message(SLTProblem());
+    if (SLTIsInSlot() && !SLTIsProven()) {                                          // All of it has started, and it runs
+        _Message("Trying the new launcher");
+        for (const uint32_t from = COMClock();COMClock() - from < TRIAL_MS;) { COMUpdate();CTLUpdate(); }
+        SLTProve();
+        _Message(SLTProblem());
+    }
     while (COMAppRunning()) { COMUpdate();CTLUpdate();_Poll(); }
 }

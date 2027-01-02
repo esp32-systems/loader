@@ -13,8 +13,10 @@
 //      A program can't write over itself in the flash. So the new launcher is put in a slot and started there, and it copies
 //      itself to the launcher's own place. There is always one that works, whenever the power goes off :
 //
-//      - Until the new one says that it works, the bootloader goes back to the old one at the next restart.
-//      - Then it starts the new one in the slot, each time, until what was copied has been checked.
+//      - First it starts as it always does, and runs for a while. If it stops before it says that it works, the bootloader goes
+//        back to the old one at the next restart.
+//      - Then it starts again, and copies itself. Now it is the one in the slot that starts, each time, until the copy has been
+//        checked.
 //
 //      So a launcher that finds itself in a slot always does this, even if it was put there by hand.
 //      The bootloader and the slots' table aren't changed. If a new launcher has another table, it has to be put on over USB.
@@ -115,6 +117,20 @@ void SLTStopUSB(void) {
     }
 }
 
+bool SLTIsProven(void) {
+    esp_ota_img_states_t state;
+    return esp_ota_get_state_partition(esp_ota_get_running_partition(),&state) == ESP_OK && state == ESP_OTA_IMG_VALID;
+}
+
+/**
+ * @brief      This, which is in a slot, works : start it again, to be copied. It only returns if it can't.
+ */
+void SLTProve(void) {
+    if (!_Step("mark",esp_ota_mark_app_valid_cancel_rollback())) { SLTFail("The launcher couldn't be replaced");return; }
+    LOG("The new launcher works");
+    esp_restart();
+}
+
 /**
  * @brief      Copy this, which is in a slot, to the launcher's place, and start it there. It only returns if it can't : then
  *             it is still this one that starts.
@@ -125,8 +141,7 @@ void SLTInstall(void (*progress)(int percent)) {
     esp_image_metadata_t image;
     uint8_t *blocks = heap_caps_malloc(SLT_BLOCK * 2,MALLOC_CAP_SPIRAM);
     bool ok = false;
-    if (blocks != NULL && to != NULL && _Step("itself",esp_image_verify(ESP_IMAGE_VERIFY,&where,&image)) && image.image_len <= to->size
-                      && _Step("mark",esp_ota_mark_app_valid_cancel_rollback())) {  // From here it is this that starts
+    if (blocks != NULL && to != NULL && _Step("itself",esp_image_verify(ESP_IMAGE_VERIFY,&where,&image)) && image.image_len <= to->size) {
         for (int i = 0;i < TRIES && !ok;i++) {                                      // (Setting it checks the whole of it first.)
             ok = _CopyTo(to,from,image.image_len,blocks,progress) && _Step("check",esp_ota_set_boot_partition(to));
         }

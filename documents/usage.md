@@ -50,11 +50,11 @@ A gamepad works in both : the pad, A for Return, B for Escape, and Y for Tab.
 
 ## A new launcher
 
-Refresh puts a newer launcher on last, and the board restarts twice by itself. It takes under a minute. Then the menu says which version it is now. Nothing in the slots or on the card is lost.
+Refresh puts a newer launcher on last, and the board restarts three times by itself. It takes under a minute. Then the menu says which version it is now. Nothing in the slots or on the card is lost.
 
 It needs a slot for a moment. That is an empty one, or else slot 7, which is kept on the SD card and put back afterwards.
 
-**It is safe if the power goes off.** The new launcher only replaces the old one after it has started, and if it stops before it has finished it carries on at the next start. If the new one doesn't start at all, the old one comes back at the next reset, and says so.
+**It is safe if the power goes off.** The new launcher only replaces the old one after it has started and run for a few seconds, and if it stops before it has finished it carries on at the next start. If the new one doesn't start at all, the old one comes back at the next reset, and says so.
 
 - With no network, copy a release's `loader-board.bin` to `/systems/binaries` on the card, and use Refresh.
 - **Version 1.11 and before can't do this by themselves.** Copy `loader-board.bin` there, put it in a slot as if it were a system, and run it. It replaces the old one, and leaves that slot empty. Or put it on over USB, as `install.md` says.

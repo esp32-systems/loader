@@ -47,4 +47,6 @@ int SLTRunningSlot(void);                                                       
 bool SLTCanUpgrade(char *name);                                                     // Is a file a launcher that can go on
 bool SLTSave(int slot,char *name,void (*progress)(int percent));                    // A whole slot, for SLTCopy() to put back
 void SLTEmpty(int slot);
+bool SLTIsProven(void);                                                             // It has run, and can be copied
+void SLTProve(void);                                                                // Only returns if it can't
 void SLTInstall(void (*progress)(int percent));                                     // Only returns if it can't

@@ -99,3 +99,5 @@ bool SLTSave(int slot,char *name,void (*progress)(int percent)) {
 }
 void SLTEmpty(int slot) { FSDelete(_Slot(slot)); }
 void SLTInstall(void (*progress)(int percent)) {}
+bool SLTIsProven(void) { return false; }
+void SLTProve(void) {}
