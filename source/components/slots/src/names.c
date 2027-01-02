@@ -71,6 +71,7 @@ const SLTSYSTEM sltSystems[SLT_SYSTEMS] = {
     { "pico_8","PICO-8","pico-8" },
     { "pet","Commodore PET","commodore-pet" },
     { "plus4","Commodore Plus/4","commodore-plus4" },
+    { "cortex","Powertran Cortex","powertran-cortex" },
     { "pv1000","Casio PV-1000","casio-pv1000" },
     { "ql","Sinclair QL","sinclair-ql" },
     { "sam","SAM Coupe","sam-coupe" },

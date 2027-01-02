@@ -1,5 +1,9 @@
 # Changes
 
+## Version 1.13
+
+- The Powertran Cortex is in the list.
+
 ## Version 1.12
 
 - **The launcher can replace itself.** Refresh does it, from GitHub or from `loader-board.bin` on the card. To go from 1.11 to this one, put it in a slot and run it, or use USB. `usage.md` has more.
