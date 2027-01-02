@@ -87,3 +87,13 @@ bool NETDownload(const char *url,char *name,void (*progress)(int percent)) {
     return _Make(name,project,"v1.0");
 }
 const char *SLTOwnVersion(void) { return "on the PC"; }
+
+bool SLTIsInSlot(void) { return false; }
+bool SLTCanUpgrade(char *name) { return true; }
+bool SLTSave(int slot,char *name,void (*progress)(int percent)) {
+    SLTPROGRAM p;
+    SLTReadSlot(slot,&p);_Wait(progress);
+    return _Make(name,p.project,p.version);
+}
+void SLTEmpty(int slot) { FSDelete(_Slot(slot)); }
+void SLTInstall(void (*progress)(int percent)) {}

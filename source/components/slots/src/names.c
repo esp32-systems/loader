@@ -69,6 +69,7 @@ const SLTSYSTEM sltSystems[SLT_SYSTEMS] = {
     { "odyssey2","Magnavox Odyssey 2","magnavox-odyssey2" },
     { "oric","Oric","oric" },
     { "pico_8","PICO-8","pico-8" },
+    { "pet","Commodore PET","commodore-pet" },
     { "plus4","Commodore Plus/4","commodore-plus4" },
     { "pv1000","Casio PV-1000","casio-pv1000" },
     { "ql","Sinclair QL","sinclair-ql" },

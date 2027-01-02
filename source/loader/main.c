@@ -33,13 +33,14 @@ static bool _IsMenuWanted(void) {
 int MAINPROGRAM(void) {
     STGInitialise();
     KBDInitialise();
+    if (SLTIsInSlot()) MENInstall();                                                // This is a new launcher. (It only returns if it can't.)
     const int slot = MENReadSelected();
     const uint32_t start = COMClock();
     MENMakeDirectories();
     LOG("The card's directories took %dms",(int)(COMClock() - start));
     SLTPROGRAM p;
     if (slot != 0) SLTReadSlot(slot,&p);
-    if (!SLTIsMenuWanted() && slot != 0 && p.isUsed && !_IsMenuWanted()) SLTStart(slot);
+    if (!SLTIsMenuWanted() && !MENIsUpgrading() && slot != 0 && p.isUsed && !_IsMenuWanted()) SLTStart(slot);
     USBStopAsking();                                                                // The menu has the keys as they are pressed
     MENRun();
     return 0;

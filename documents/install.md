@@ -18,7 +18,7 @@ You need the file `loader-board.bin`. You copy it to the board over USB with a p
    ./esptool write-flash 0 loader-board.bin
    ```
 
-When it has finished, the board restarts and shows the menu. A newer launcher is installed in the same way, and what is in the slots stays.
+When it has finished, the board restarts and shows the menu. From version 1.12 the launcher can put a newer one on by itself : see `usage.md`. This way still works too, and what is in the slots stays.
 
 ## Installing it from a web page
 

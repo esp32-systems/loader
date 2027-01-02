@@ -16,6 +16,9 @@
 //
 //      The slot that starts is kept in selected.txt, there.
 //
+//      Refresh does the launcher last. A slot is needed for the new one (see upgrade.c), so what is in it is kept on the card, and
+//      upgrade.txt says which slot it was, until it has been put back.
+//
 //      It looks like the MEGA65's own menu of cores. look.h has the colours, the sizes and the words.
 //
 
@@ -30,6 +33,9 @@
 #define GITHUB          "https://github.com/esp32-systems/%s/releases/latest/download/%s"
 #define LATEST          "https://github.com/esp32-systems/%s/releases/latest"
 #define MOST            (256)
+#define NEW_LAUNCHER    SYSTEMS "/" SLT_LAUNCHER "-board.bin"
+#define UPGRADE         "/systems/upgrade.txt"                                      // <slot> <1 if it was in use> <new version>
+#define KEPT            "/systems/upgrade.bin"                                      // What was in it
 typedef struct {
     char file[FS_MAXFILENAMESIZE+1];
     SLTPROGRAM program;
@@ -204,6 +210,7 @@ static void _ShowFiles(void) {
         snprintf(name,sizeof(name),SYSTEMS "/%s",entries[i].file);
         entries[i].online = NULL;
         if (!SLTReadFile(name,&entries[i].program)) entries[i].program.isUsed = false;
+        else if (strcmp(entries[i].program.project,SLT_LAUNCHER) == 0) entries[i--] = entries[--count];     // Not for a slot
     }
     const int onCard = count;
     for (int i = 0;i < SLT_SYSTEMS && count < MOST;i++) {
@@ -303,6 +310,20 @@ static const char *_UpdateSlots(const SLTSYSTEM *s,const char *file,const char *
 }
 
 //
+//      One has been fetched : show its version in the list straight away.
+//
+static void _ShowFetched(const char *file) {
+    char name[FS_MAXFILENAMESIZE * 2];
+    snprintf(name,sizeof(name),SYSTEMS "/%s",file);
+    for (int i = 0;i < count;i++) {
+        ENTRY *e = &entries[i];
+        if (strcasecmp(e->file,file) != 0) continue;
+        if (SLTReadFile(name,&e->program)) { e->online = NULL;entry = i; }
+    }
+    _DrawRows();
+}
+
+//
 //      Bring one up to date from GitHub, on the card and in the slots. It is only fetched if what is on the card is older.
 //
 static const char *_RefreshOne(const SLTSYSTEM *s,bool *isUpdated) {
@@ -324,11 +345,122 @@ static const char *_RefreshOne(const SLTSYSTEM *s,bool *isUpdated) {
     if (!_Fetch(s)) return NETProblem();
     *isUpdated = true;
     snprintf(file,sizeof(file),"%s-board.bin",s->project);
+    _ShowFetched(file);
     return _UpdateSlots(s,file,version,isUpdated);
 }
 
+// *******************************************************************************************
 //
-//      The slots from the card first, which needs no network. Then GitHub.
+//                                  A new launcher
+//
+// *******************************************************************************************
+
+static const SLTSYSTEM launcher = { SLT_LAUNCHER,LAUNCHER,"loader" };
+
+static bool _IsNewOnCard(SLTPROGRAM *p) { return SLTReadFile(NEW_LAUNCHER,p) && strcmp(p->project,SLT_LAUNCHER) == 0 && _IsOlder(&slots[0],p->version); }
+
+static bool _WriteUpgrade(int n,const char *version) {
+    char text[64];
+    snprintf(text,sizeof(text),"%d %d %s\n",n,slots[n].isUsed,version);
+    const int32_t h = FSOpenMode(UPGRADE,FSMODE_WRITE | FSMODE_CREATE);
+    if (h < 0) return false;
+    const bool ok = FSWrite(h,text,strlen(text)) == (int32_t)strlen(text);
+    return FSClose(h) >= 0 && ok;
+}
+
+//
+//      false : there is none, or it can't be read.
+//
+static bool _ReadUpgrade(int *n,int *wasUsed,char *version) {
+    char text[64] = "";
+    const int32_t h = STGIsAvailable() ? FSOpenMode(UPGRADE,FSMODE_READ) : -1;
+    if (h < 0) return false;
+    FSRead(h,text,sizeof(text) - 1);FSClose(h);
+    return sscanf(text,"%d %d %32s",n,wasUsed,version) == 3 && *n >= 1 && *n <= SLT_SLOTS;
+}
+
+bool MENIsUpgrading(void) { int n,wasUsed;char version[33];return _ReadUpgrade(&n,&wasUsed,version); }
+
+//
+//      Put the new one in an empty slot, or the last, and start it. It only returns if it can't, with why.
+//
+static const char *_StartUpgrade(const SLTPROGRAM *p) {
+    char line[COLUMNS * 2];
+    int n = 1;
+    while (n < SLT_SLOTS && slots[n].isUsed) n++;
+    if (!SLTCanUpgrade(NEW_LAUNCHER)) return SLTProblem();
+    if (slots[n].isUsed) {
+        snprintf(line,sizeof(line),"Keeping slot %d on the SD card",n);
+        _Title(line);_Progress(0);
+        if (!SLTSave(n,KEPT,_Progress)) { FSDelete(KEPT);return SLTProblem(); }
+    }
+    if (!_WriteUpgrade(n,p->version)) { FSDelete(UPGRADE);return "The SD card can't be written"; }
+    snprintf(line,sizeof(line),"New launcher, %.12s",p->version);
+    _Title(line);_Progress(0);
+    if (SLTCopy(n,NEW_LAUNCHER,_Progress)) SLTStart(n);
+    return SLTProblem();
+}
+
+//
+//      The card's, which needs no network, or GitHub's. NULL : it is up to date.
+//
+static const char *_RefreshLauncher(bool isOnline) {
+    SLTPROGRAM p;
+    char version[32],url[256];
+    if (!_IsNewOnCard(&p)) {
+        if (!isOnline) return NULL;
+        _Title("Checking the launcher");
+        snprintf(url,sizeof(url),LATEST,launcher.repository);
+        if (!NETLatest(url,version,sizeof(version))) return NETProblem();
+        if (!_IsOlder(&slots[0],version)) return NULL;
+        _Title("Fetching the new launcher");
+        if (!_Fetch(&launcher)) return NETProblem();
+        if (!_IsNewOnCard(&p)) return "GitHub's launcher isn't right";
+    }
+    return _StartUpgrade(&p);
+}
+
+//
+//      Afterwards, or if it didn't work : the slot as it was. The result is what to say, or NULL.
+//
+static const char *_EndUpgrade(void) {
+    static char said[COLUMNS * 2];
+    char version[33];
+    int n,wasUsed;
+    const char *result = NULL;
+    if (_ReadUpgrade(&n,&wasUsed,version)) {
+        if (wasUsed) {
+            snprintf(said,sizeof(said),"Putting slot %d back",n);
+            _Title(said);_Progress(0);
+            if (!SLTCopy(n,KEPT,_Progress)) return SLTProblem();                    // (It tries again next time.)
+        }
+        else SLTEmpty(n);
+        FSDelete(UPGRADE);FSDelete(KEPT);
+        SLTReadSlot(n,&slots[n]);
+        if (strcmp(version,SLTOwnVersion()) == 0) snprintf(said,sizeof(said),"The launcher is now %.12s",version);
+        else snprintf(said,sizeof(said),"Launcher %.12s didn't start",version);
+        result = said;
+    }
+    for (int i = 1;i <= SLT_SLOTS;i++) {                                            // One that was put in a slot by hand
+        if (slots[i].isUsed && strcmp(slots[i].project,SLT_LAUNCHER) == 0) { SLTEmpty(i);SLTReadSlot(i,&slots[i]); }
+    }
+    return result;
+}
+
+static void _Blank(void) { DSPFillRect(0,0,DSP_WIDTH,DSP_HEIGHT,BORDER);_Clear(0,ROWS,SCREEN);DSPFlush(0,DSP_HEIGHT); }
+
+void MENInstall(void) {
+    char line[COLUMNS * 2];
+    DSPInitialise();
+    _Blank();
+    snprintf(line,sizeof(line),"Installing launcher %.12s",SLTOwnVersion());
+    _Title(line);
+    _Progress(0);
+    SLTInstall(_Progress);
+}
+
+//
+//      The slots from the card first, which needs no network. Then GitHub. The launcher is last, as it starts again.
 //
 static void _Refresh(void) {
     char line[COLUMNS * 2];
@@ -342,6 +474,8 @@ static void _Refresh(void) {
     if (why == NULL) _Message("Asking GitHub");
     for (int i = 0;i < SLT_SYSTEMS && why == NULL;i++) why = _RefreshOne(&sltSystems[i],&isUpdated[i]);
     for (int i = 0;i < SLT_SYSTEMS;i++) updated += isUpdated[i];
+    const char *whyLauncher = _RefreshLauncher(why == NULL);
+    if (why == NULL) why = whyLauncher;
     _ShowFiles();                                                                   // With their versions now
     if (why != NULL && updated == 0) snprintf(line,sizeof(line),"%s",why);
     else if (why != NULL) snprintf(line,sizeof(line),"%d updated. %s",updated,why);
@@ -465,9 +599,12 @@ void MENRun(void) {
     HIDInitialise();
     KBDSetKeyHandler(_Handler);
     for (int i = 1;i <= SLT_SLOTS;i++) SLTReadSlot(i,&slots[i]);
+    _Blank();
+    const char *said = SLTIsInSlot() ? NULL : _EndUpgrade();
     if (selected != 0 && !slots[selected].isUsed) { selected = 0;slot = 1; }        // The card's file remembers one that has gone
     snprintf(slots[0].version,sizeof(slots[0].version),"%s",SLTOwnVersion());      // Shown under its name
     _Draw();
-    if (SLTProblem()[0] != '\0') _Message(SLTProblem());
+    if (said != NULL) _Message(said);
+    else if (SLTProblem()[0] != '\0') _Message(SLTProblem());
     while (COMAppRunning()) { COMUpdate();CTLUpdate();_Poll(); }
 }

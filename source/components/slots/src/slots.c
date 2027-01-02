@@ -15,6 +15,7 @@
 
 #include <string.h>
 #include "slots_module.h"
+#include "slots_local.h"
 #include "storage_module.h"
 #include "esp_partition.h"
 #include "esp_ota_ops.h"
@@ -24,8 +25,8 @@
 #include "soc/soc.h"
 #include "soc/lp_system_reg.h"
 
-#define BLOCK           (0x10000)                                                   // The flash is erased in these
-#define TABLE_AT        (0x8000)                                                    // In a released file
+#define BLOCK           SLT_BLOCK
+#define TABLE_AT        SLT_TABLE_AT
 #define PROGRAM_AT      (0x10000)
 #define DESCRIPTION_AT  (32)
 //
@@ -38,9 +39,10 @@
 static const char *problem = "";
 const char *SLTProblem(void) { return problem; }
 
-static bool _Fail(const char *why) { problem = why;return false; }
+bool SLTFail(const char *why) { problem = why;return false; }
+#define _Fail(why)      SLTFail(why)
 
-static const esp_partition_t *_Partition(int slot) {
+const esp_partition_t *SLTPartition(int slot) {
     return esp_partition_find_first(ESP_PARTITION_TYPE_APP,ESP_PARTITION_SUBTYPE_APP_OTA_MIN + slot - 1,NULL);
 }
 
@@ -77,13 +79,13 @@ bool SLTReadFile(char *name,SLTPROGRAM *p) {
 
 void SLTReadSlot(int slot,SLTPROGRAM *p) {
     static uint32_t start[(DESCRIPTION_AT + SLT_DESCRIPTION) / 4];
-    const esp_partition_t *partition = _Partition(slot);
+    const esp_partition_t *partition = SLTPartition(slot);
     memset(p,0,sizeof(*p));
     if (partition != NULL && esp_partition_read(partition,0,start,sizeof(start)) == ESP_OK) _Describe((uint8_t *)start,p);
 }
 
 bool SLTCopy(int slot,char *name,void (*progress)(int percent)) {
-    const esp_partition_t *partition = _Partition(slot);
+    const esp_partition_t *partition = SLTPartition(slot);
     if (partition == NULL) return _Fail("There is no such slot");
     const int32_t h = FSOpenMode(name,FSMODE_READ);
     if (h < 0) return _Fail("It can't be read");
@@ -116,6 +118,8 @@ bool SLTCopy(int slot,char *name,void (*progress)(int percent)) {
     return ok;
 }
 
+void SLTWantMenu(void) { REG_WRITE(LAUNCHER_REG,LAUNCHER_MENU); }
+
 bool SLTIsMenuWanted(void) {
     const uint32_t was = REG_READ(LAUNCHER_REG);
     const bool isWanted = was == LAUNCHER_MENU;
@@ -126,7 +130,7 @@ bool SLTIsMenuWanted(void) {
 
 void SLTStart(int slot) {
     const uint32_t from = COMClock();
-    const esp_err_t e = esp_ota_set_boot_partition(_Partition(slot));               // (It checks the whole program.)
+    const esp_err_t e = esp_ota_set_boot_partition(SLTPartition(slot));               // (It checks the whole program.)
     LOG("Slot %d : %s, checked in %dms, at %dms",slot,esp_err_to_name(e),(int)(COMClock() - from),(int)COMClock());
     if (e != ESP_OK) { _Fail("What is in the slot is damaged");return; }
     REG_WRITE(LAUNCHER_REG,LAUNCHER_HERE);

@@ -28,7 +28,7 @@ void SLTReadSlot(int slot,SLTPROGRAM *p);
 const char *SLTTitle(const SLTPROGRAM *p);
 
 typedef struct { const char *project,*title,*repository; } SLTSYSTEM;
-#define SLT_SYSTEMS     (73)
+#define SLT_SYSTEMS     (74)
 extern const SLTSYSTEM sltSystems[SLT_SYSTEMS];                                     // All that are released
 
 bool SLTCopy(int slot,char *name,void (*progress)(int percent));
@@ -36,3 +36,13 @@ bool SLTIsMenuWanted(void);                                                     
 void SLTStart(int slot);                                                            // Only returns if it can't
 const char *SLTProblem(void);
 const char *SLTOwnVersion(void);                                                    // The launcher's, such as v1.11
+//
+//      The launcher replacing itself : see upgrade.c.
+//
+#define SLT_LAUNCHER    "loader"                                                    // Its project
+
+bool SLTIsInSlot(void);                                                             // This is the new one, in a slot
+bool SLTCanUpgrade(char *name);                                                     // Is a file a launcher that can go on
+bool SLTSave(int slot,char *name,void (*progress)(int percent));                    // A whole slot, for SLTCopy() to put back
+void SLTEmpty(int slot);
+void SLTInstall(void (*progress)(int percent));                                     // Only returns if it can't

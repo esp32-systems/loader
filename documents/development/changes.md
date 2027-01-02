@@ -1,5 +1,10 @@
 # Changes
 
+## Version 1.12
+
+- **The launcher can replace itself.** Refresh does it, from GitHub or from `loader-board.bin` on the card. To go from 1.11 to this one, put it in a slot and run it, or use USB. `usage.md` has more.
+- The Commodore PET is in the list.
+
 ## Version 1.11
 
 - The launcher's own version is under its name in the menu.
